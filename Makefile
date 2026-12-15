@@ -4,7 +4,7 @@ export PYTHONPATH := $(CURDIR)/gnss_sim_core:$(CURDIR)/gnss_sim_tools:$(PYTHONPA
 URJC_WORLD ?= $(HOME)/inout_ws/src/urjc_campus_world
 BAGS ?= $(HOME)/bagfiles
 
-.PHONY: all test synthetic validate phase1 scene extract ros clean
+.PHONY: all test synthetic validate phase1 sensitivity scene extract ros clean
 
 all: test validate
 
@@ -25,6 +25,10 @@ validate: test synthetic phase1
 	cp out/synthetic/skyplots.png docs/figures/synthetic_skyplots.png
 	cp out/synthetic/grid.png docs/figures/synthetic_grid.png
 	cp out/phase1/metrics.md docs/phase1_metrics.md
+
+sensitivity:
+	URJC_WORLD=$(URJC_WORLD) $(PYTHON) -m gnss_sim_tools.sensitivity --out out/sensitivity
+	cp out/sensitivity/sensitivity.md docs/phase1_sensitivity.md
 
 # regenerate the committed inputs (needs the urjc_campus_world checkout and the original bags)
 scene:
