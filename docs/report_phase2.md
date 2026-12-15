@@ -276,7 +276,49 @@ skyplots, el color indica el camino simulado y la etiqueta es "C/N0 simulado / r
 Se cambia un parámetro cada vez; las tres secuencias van juntas. La tabla completa está en
 [`phase2_sensitivity.md`](phase2_sensitivity.md).
 
-SENSITIVITY_TABLE
+Columnas: mediana del error horizontal simulado en open, facade, transition e indoor [m]; tasa de fix en
+interior; Wasserstein en facade; fracción de épocas dentro de 1σ; NEES medio; RMSE del C/N0; fracción de
+satélites perdidos en la simulación que el receptor real siguió. Valores reales de referencia: open 0,83 m,
+facade 1,11 m, transition 4,0 m, indoor 23 m con fix al 100 %.
+
+| variante | open | facade | transition | fix indoor | indoor | W facade | dentro de 1σ | NEES | RMSE C/N0 | perdidos/real |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **base** | 1,72 | 2,48 | 9,7 | 27 % | 246 | 1,08 | 0,62 | 27,7 | 7,6 | 0,35 |
+| pesos por elevación | 3,21 | 5,87 | 90,5 | 27 % | 492 | 27,6 | 0,52 | 12 480 | 7,6 | 0,35 |
+| DLL B_L 0,25 Hz | 1,26 | 1,76 | 6,0 | 27 % | 122 | 0,88 | 0,58 | 24,8 | 7,6 | 0,35 |
+| spacing 0,1 chip | 1,17 | 1,50 | 4,5 | 27 % | 69 | 0,93 | 0,52 | 13,2 | 7,6 | 0,35 |
+| fachada con un 30 % de ventanas | 1,82 | 2,45 | 10,9 | 80 % | 76 | 0,99 | 0,66 | 5,0 | 7,8 | 0,28 |
+| hormigón de 0,1 m por cruce (5,5 dB) | 1,83 | 2,57 | 7,6 | **100 %** | **21** | 0,93 | **0,72** | **1,9** | 7,6 | **0,06** |
+| follaje 0 dB/m | 1,69 | 2,47 | 9,5 | 27 % | 246 | 1,06 | 0,61 | 27,8 | 7,5 | 0,35 |
+| follaje 1,5 dB/m | 1,68 | 2,57 | 9,9 | 27 % | 246 | 1,10 | 0,60 | 27,5 | 7,7 | 0,35 |
+| vegetación del MDSn del IGN | 1,72 | 2,13 | 11,4 | 25 % | 264 | 1,16 | 0,62 | 14,6 | 7,6 | 0,35 |
+| rechazo de LHCP de 6 dB | 1,77 | 2,57 | 10,3 | 27 % | 246 | 1,11 | 0,63 | 27,9 | 7,6 | 0,35 |
+| sin reflexiones | 1,63 | 2,47 | 18,0 | 27 % | 246 | 2,63 | 0,61 | 27,1 | 7,7 | 0,36 |
+| umbral de 15 dB-Hz | 1,88 | 2,58 | 8,3 | 8 % | 41 | 1,14 | 0,58 | 4,9 | 6,8 | 0,38 |
+| covarianza UERE de 3 m | 1,72 | 2,48 | 9,7 | 27 % | 246 | 1,08 | 0,58 | 469 | 7,6 | 0,35 |
+| escena v1 (Gazebo) | 1,71 | 2,39 | 5,2 | 0 % | — | 0,74 | 0,58 | 3,2 | 5,6 | 0,42 |
+
+Lectura:
+
+- **Penetración: es lo que más importa en interior.** Con 5,5 dB por cruce en lugar de 10,9 dB, el simulador
+  reproduce el interior: fix en el 100 % de las épocas, error mediano de 21 m frente a 23 m reales, solo un
+  6 % de satélites perdidos que el real sí siguió, y covarianza consistente (NEES 1,9; lo ideal es 2).
+  - **No lo adopto por defecto.** Sería ajustar para que cuadre. 5,5 dB por cruce es físicamente plausible
+    (forjados aligerados, huecos, ventanas: una fachada con un 30 % de ventanas ya baja a unos 5 dB), pero
+    hace falta una evidencia independiente: el tipo constructivo del edificio, o una medida de C/N0 dentro y
+    fuera en estático. Lo dejo como la hipótesis principal a contrastar.
+- **Correlador y DLL:** el spacing de 0,1 chip (que usan los u-blox de alta precisión) y B_L = 0,25 Hz acercan
+  el exterior al real: 1,2–1,3 m frente a 0,8 m. Ninguno de los dos está publicado por u-blox para este
+  receptor; quedan como supuestos que hay que medir.
+- **Pesos por elevación:** inviables. Confirman el diagnóstico de la sección 5.1.
+- **Vegetación** (0, 0,51 o 1,5 dB/m, copas de Gazebo o MDSn): efecto mínimo, coherente con la fase 1.
+- **Reflexiones:** quitarlas reduce un poco el error en cielo abierto, pero empeora las transiciones (18 m) y
+  el Wasserstein junto a fachadas (2,6 m). Son necesarias.
+- **Covarianza UERE fija:** descalibrada (NEES 469). La covarianza por residuos es la que se parece a la de un
+  receptor.
+- **Escena v1:** reproduce mejor el C/N0 en exterior (RMSE 5,6 dB), pero en interior pierde todo (los muros
+  se cuentan dos veces). Confirma que la escena v2 es necesaria para el interior y que la geometría fina de
+  los bordes sigue siendo el límite en exterior.
 
 ## 7. Qué cambiaría para mejorar el ajuste sim-real
 
