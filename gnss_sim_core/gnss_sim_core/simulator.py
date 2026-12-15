@@ -165,3 +165,160 @@ class GnssSimulator:
                 hd[i] = dop(u[use[i]], sys[use[i]] if systems_dop else None, c['receiver']['clock_per_system'])['hdop']
         nvis[~valid] = np.nan
         return nvis.reshape(X.shape), hd.reshape(X.shape)
+
+
+# ============================================================================ phase 2
+@dataclass
+class Measurement:
+    epoch: EpochResult
+    path: np.ndarray                # receiver.PATH_NAMES code per satellite
+    direct_loss_db: np.ndarray
+    n_reflections: np.ndarray
+    cn0: np.ndarray                 # simulated C/N0 [dB-Hz] (nan if lost)
+    tracked: np.ndarray
+    used: np.ndarray
+    code_error_m: np.ndarray        # DLL lock point (multipath / NLOS) [m]
+    noise_m: np.ndarray
+    atmosphere_m: np.ndarray        # residual iono + tropo
+    sisre_m: np.ndarray
+    sigma_m: np.ndarray             # thermal sigma at the simulated C/N0
+    pseudorange: np.ndarray
+    solution: object = None
+
+    @property
+    def total_error_m(self):
+        return self.code_error_m + self.noise_m + self.atmosphere_m + self.sisre_m
+
+
+def _measure(self, t_unix, rx_enu, ground_z=None, x0_enu=None):
+    from . import dll as _dll
+    from . import receiver as rcv
+    from .materials import MaterialTable
+    from .reflection import extract_planes, specular
+    c = self.cfg
+    rc = c['receiver']
+    if not hasattr(self, '_mt'):
+        self._mt = MaterialTable(c['materials'])
+        rr = rc['reflections']
+        self._planes = extract_planes(self.scene, min_area=rr['min_plane_area_m2']) \
+            if (self.scene is not None and len(self.scene) and rr['enabled']) else None
+        rng = np.random.default_rng(c['seed'])
+        self._sisre = {p: rng.normal(0, rc['sisre_m']) for p in self.prns}
+    ep = self.epoch(t_unix, rx_enu)
+    rx = ep.rx_enu
+    n = len(ep.prn)
+    sat, _ = self.sky(ep.t_gps)
+    ok = np.all(np.isfinite(sat), axis=1)
+    sat = sat[ok]
+    freq = self.freq[ok]
+    systems = np.array([p[0] for p in ep.prn])
+    u = self.directions(rx, sat)
+    up = ep.el > 0
+    # direct path losses
+    loss = np.zeros(n)
+    loss += self._mt.foliage_db_per_m() * ep.foliage_m
+    blk = np.flatnonzero((ep.state == BLOCKED) & up)
+    if len(blk) and self.backend is not None:
+        hits = self.backend.opaque_hits(np.repeat(rx[None], len(blk), 0), u[blk])
+        nrm = self.scene.normals()
+        for i, (t, f) in zip(blk, hits):
+            ci = np.abs(nrm[f] @ u[i])
+            loss[i] += float(np.sum([self._mt.penetration_db(self.scene.materials[ff], cc) for ff, cc in zip(f, ci)]))
+            if len(f):
+                fol = self.backend.foliage(rx[None], u[i][None], np.array([np.inf]))[0]
+                loss[i] += self._mt.foliage_db_per_m() * (fol - ep.foliage_m[i])
+    # reflections
+    refl = None
+    if self._planes is not None and self.backend is not None and np.any(up):
+        gz = ground_z if (rc['reflections']['ground'] and ground_z is not None) else None
+        refl = specular(self.backend, self._planes, rx, u[up], rc['reflections']['max_distance_m'], ground_z=gz)
+        refl_sat = np.flatnonzero(up)[refl.sat] if len(refl) else np.zeros(0, int)
+    rng = np.random.default_rng([int(c['seed']), int(round(ep.t_gps * 1000)) % (2 ** 32)])
+    out = {k: np.full(n, np.nan) for k in ('cn0', 'code', 'noise', 'sigma')}
+    path = np.full(n, 4)
+    nref = np.zeros(n, int)
+    tracked = np.zeros(n, bool)
+    lam = C_LIGHT / freq
+    corr_map = rc['dll']['correlator']
+    for i in np.flatnonzero(up):
+        sysi = systems[i]
+        chip = C_LIGHT / rcv.CHIP_RATE[sysi]
+        a0 = 0.0 if not np.isfinite(loss[i]) else 10 ** (-loss[i] / 20)
+        if refl is not None and len(refl):
+            k = np.flatnonzero(refl_sat == i)
+            rd = dict(excess=refl.excess[k], arrival=refl.arrival[k], material=refl.material[k],
+                      cos_inc=refl.cos_inc[k], foliage_m=refl.foliage_m[k])
+            ak, dk, pk = rcv.path_amplitudes(self._mt, rc['antenna'], ep.el[i], rd, lam[i])
+        else:
+            ak = dk = pk = np.zeros(0)
+        nref[i] = len(ak)
+        amps = np.r_[a0, ak]
+        delays = np.r_[0.0, dk / chip]
+        phases = np.r_[0.0, pk]
+        corr = _dll.CORRELATORS[corr_map.get(sysi, 'BPSK')]
+        tau, mag = _dll.track(amps, delays, phases, rc['dll']['spacing_chips'], corr)
+        if mag <= 0 or not np.isfinite(tau):
+            continue
+        cn0 = ep.cn0_nominal[i] + 20 * np.log10(mag)
+        if cn0 < rc['tracking_threshold_dbhz']:
+            continue
+        tracked[i] = True
+        out['cn0'][i] = cn0
+        out['code'][i] = tau * chip
+        sg = rcv.thermal_sigma_m(rc, cn0, sysi)
+        out['sigma'][i] = sg
+        out['noise'][i] = rng.normal(0, sg) if rc['thermal_noise'] else 0.0
+        strongest_refl = len(ak) and ak.max() > a0
+        if strongest_refl:
+            path[i] = 2                                   # NLOS (or an echo stronger than the attenuated direct)
+        elif ep.state[i] != BLOCKED:
+            path[i] = 1 if len(ak) else 0                 # LOS (possibly through foliage), with or without echoes
+        else:
+            path[i] = 3                                   # direct through walls/roofs
+    atm = ep.iono_residual_m + ep.tropo_residual_m
+    sis = np.array([self._sisre[p] for p in ep.prn])
+    used = tracked & (ep.el >= c['elevation_mask_deg']) & (np.nan_to_num(out['cn0']) >= rc['navigation_threshold_dbhz'])
+    rx_ecef = self.frame.enu2ecef(rx)
+    rho = np.linalg.norm(sat - rx_ecef, axis=1) + np.nan_to_num(out['code']) + np.nan_to_num(out['noise']) + atm + sis
+    m = Measurement(ep, path, loss, nref, out['cn0'], tracked, used, out['code'], out['noise'], atm, sis,
+                    out['sigma'], rho)
+    m.solution = _solve(self, m, sat, rx, x0_enu)
+    return m
+
+
+def _solve(self, m, sat, rx_true, x0_enu=None):
+    from . import receiver as rcv
+    c = self.cfg
+    rc = c['receiver']
+    idx = np.flatnonzero(m.used)
+    systems = np.array([p[0] for p in m.epoch.prn])[idx]
+    nunk = 3 + (len(set(systems)) if rc['clock_per_system'] else 1)
+    if len(idx) < nunk:
+        return rcv.Solution(False, n_used=len(idx))
+    s2 = rcv.weights(rc, m.epoch.el[idx], m.cn0[idx], m.sigma_m[idx])
+    x0 = self.frame.enu2ecef(np.zeros(3) if x0_enu is None else x0_enu)
+    x, clocks, v, G, W, it = rcv.wls(sat[idx], m.pseudorange[idx], systems, s2, x0, rc['clock_per_system'])
+    N = G.T @ (G * W[:, None])
+    Ninv = np.linalg.inv(N)
+    dof = len(idx) - G.shape[1]
+    vf = float(v @ (W * v) / dof) if dof > 0 else np.nan
+    R = self.frame.R
+    if rc['covariance'] == 'residuals':
+        Pr = Ninv[:3, :3] * (vf if np.isfinite(vf) else 1.0)
+    elif rc['covariance'] == 'uere':
+        Pr = np.linalg.inv(G.T @ G)[:3, :3] * rc['uere_m'] ** 2
+    else:
+        Pr = None
+    H = Ninv @ (G * W[:, None]).T
+    e = m.total_error_m[idx]
+    mse = e ** 2 + np.nan_to_num(m.sigma_m[idx]) ** 2 - np.nan_to_num(m.noise_m[idx]) ** 2 * 0
+    Ph = (H * mse) @ H.T
+    Ph = R @ Ph[:3, :3] @ R.T
+    Pr = Ph if Pr is None else R @ Pr @ R.T
+    enu = self.frame.ecef2enu(x)
+    return rcv.Solution(True, enu, enu - rx_true, Pr, Ph, clocks, len(idx), vf, it)
+
+
+GnssSimulator.measure = _measure
+from .constants import C as C_LIGHT  # noqa: E402
+from .visibility import BLOCKED  # noqa: E402,F811

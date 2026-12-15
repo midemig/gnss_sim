@@ -6,8 +6,9 @@ foliage between entry and exit (the canopies must be closed surfaces for that le
 """
 import numpy as np
 
-CONCRETE, GLASS, METAL, VEGETATION, GROUND = 0, 1, 2, 3, 4
-MATERIAL_NAMES = {CONCRETE: 'concrete', GLASS: 'glass', METAL: 'metal', VEGETATION: 'vegetation', GROUND: 'ground'}
+CONCRETE, GLASS, METAL, VEGETATION, GROUND, FACADE = 0, 1, 2, 3, 4, 5
+MATERIAL_NAMES = {CONCRETE: 'concrete', GLASS: 'glass', METAL: 'metal', VEGETATION: 'vegetation', GROUND: 'ground',
+                  FACADE: 'facade'}
 MATERIAL_IDS = {v: k for k, v in MATERIAL_NAMES.items()}
 
 
@@ -106,3 +107,64 @@ def ellipsoid(center, radii, n_lat=8, n_lon=12):
     for j in range(n_lon):
         faces.append([base + j, last, base + (j + 1) % n_lon])
     return np.array(verts), np.array(faces)
+
+
+# ---------------------------------------------------------------- footprints (Catastro / OSM extrusion)
+def _area2(poly):
+    x, y = poly[:, 0], poly[:, 1]
+    return np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)
+
+
+def triangulate_polygon(poly):
+    """ear clipping of a simple polygon (n, 2) -> faces (m, 3) into its vertices, counter-clockwise."""
+    P = np.asarray(poly, float)
+    if np.allclose(P[0], P[-1]):
+        P = P[:-1]
+    idx = list(range(len(P)))
+    if _area2(P) < 0:
+        idx = idx[::-1]
+    tris = []
+
+    def inside(p, a, b, c):
+        d1 = (p[0] - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (p[1] - b[1])
+        d2 = (p[0] - c[0]) * (b[1] - c[1]) - (b[0] - c[0]) * (p[1] - c[1])
+        d3 = (p[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (p[1] - a[1])
+        return not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0))
+
+    guard = 0
+    while len(idx) > 3 and guard < 10000:
+        guard += 1
+        n = len(idx)
+        for k in range(n):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % n]
+            a, b, c = P[i0], P[i1], P[i2]
+            if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 1e-12:
+                continue                                   # reflex or degenerate vertex
+            if any(inside(P[j], a, b, c) for j in idx if j not in (i0, i1, i2)):
+                continue
+            tris.append([i0, i1, i2])
+            idx.pop(k)
+            break
+        else:
+            break                                          # not simple: give up on the rest
+    if len(idx) == 3:
+        tris.append(idx)
+    return np.array(tris, np.int64).reshape(-1, 3)
+
+
+def extrude_footprint(poly, z0, z1, slabs=(), material=CONCRETE, wall_material=None):
+    """closed prism of a footprint from z0 to z1 (walls, roof, floor) plus horizontal slabs at the given heights:
+    each face is one physical surface (a wall, roof or slab) for the penetration model."""
+    P = np.asarray(poly, float)
+    if np.allclose(P[0], P[-1]):
+        P = P[:-1]
+    n = len(P)
+    tri = triangulate_polygon(P)
+    sc = Scene()
+    for z in [z0, z1] + list(slabs):
+        sc.add(np.c_[P, np.full(n, z)], tri, material)
+    for k in range(n):
+        a, b = P[k], P[(k + 1) % n]
+        sc.add(*quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]),
+               material if wall_material is None else wall_material)
+    return sc

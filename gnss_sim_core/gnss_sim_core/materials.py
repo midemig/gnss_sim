@@ -103,13 +103,27 @@ class MaterialTable:
     def penetration_db(self, mid, cos_i=1.0, freq=None):
         """loss of crossing one surface of this material (a slab of its configured thickness)."""
         m = self.get(mid)
+        if m.get('window_fraction', 0.0) > 0 and m.get('window_material'):
+            # facade of opaque wall + windows: power-averaged transmission (diffuse approximation)
+            f = float(m['window_fraction'])
+            wall = dict(m, window_fraction=0.0)
+            lw = self._loss(wall, cos_i, freq)
+            lg = self.penetration_db(self.by_name(m['window_material']), cos_i, freq)
+            return -10 * np.log10(f * 10 ** (-lg / 10) + (1 - f) * 10 ** (-lw / 10))
+        return self._loss(m, cos_i, freq)
+
+    def by_name(self, name):
+        return next(k for k, v in self.by_id.items() if v['name'] == name)
+
+    def _loss(self, m, cos_i, freq):
         if m.get('penetration_loss_db') is not None:
             return np.full_like(np.asarray(cos_i, float), float(m['penetration_loss_db']))
         if m.get('opaque', False):
             return np.full_like(np.asarray(cos_i, float), np.inf)
-        e = self.eps(mid, freq)
-        if e is None:
+        itu = m.get('itu_p2040')
+        if itu is None:
             return np.full_like(np.asarray(cos_i, float), np.inf)
+        e = complex_permittivity(itu if isinstance(itu, str) else tuple(itu), freq or self.freq)
         return slab_loss_db(e, float(m.get('thickness_m', 0.2)), cos_i, freq or self.freq)
 
     def foliage_db_per_m(self, mid=3):

@@ -31,6 +31,10 @@ class RayBackend:
     def foliage(self, origins, dirs, tmax):
         raise NotImplementedError
 
+    def opaque_hits(self, origins, dirs):
+        """every opaque surface crossed along each ray: list of (t (k,), face (k,)) sorted by t."""
+        raise NotImplementedError
+
 
 def dedup_hits(t_sorted, tol=1e-4):
     """a ray through an edge or vertex shared by several triangles hits each of them: keep one."""
@@ -100,6 +104,20 @@ class NumpyBackend(RayBackend):
             f_out[a:a + step] = np.where(np.isfinite(t), self.opaque_ids[j], -1)
         return t_out, f_out
 
+    def opaque_hits(self, origins, dirs):
+        o, d = np.asarray(origins, float), np.asarray(dirs, float)
+        out = []
+        rng, step = self._batches(len(o), len(self.tri_opaque))
+        for a in rng:
+            T = self._hits(self.tri_opaque, o[a:a + step], d[a:a + step])
+            for i in range(len(T)):
+                j = np.flatnonzero(np.isfinite(T[i]))
+                j = j[np.argsort(T[i][j])]
+                t = T[i][j]
+                k = np.r_[True, np.diff(t) > 1e-4] if len(t) else np.zeros(0, bool)
+                out.append((t[k], self.opaque_ids[j[k]]))
+        return out
+
     def foliage(self, origins, dirs, tmax):
         o, d = np.asarray(origins, float), np.asarray(dirs, float)
         tmax = np.broadcast_to(np.asarray(tmax, float), (len(o),))
@@ -147,6 +165,23 @@ class Open3DBackend(RayBackend):
         hit = np.isfinite(t)
         face = np.where(hit, self.opaque_ids[np.where(hit, prim, 0)], -1)
         return np.where(hit, t, np.inf), face
+
+    def opaque_hits(self, origins, dirs):
+        o, d = np.asarray(origins, float), np.asarray(dirs, float)
+        if self._opaque is None or len(o) == 0:
+            return [(np.zeros(0), np.zeros(0, int)) for _ in range(len(o))]
+        ans = self._opaque.list_intersections(self._rays(o, d))
+        splits = ans['ray_splits'].numpy()
+        th = ans['t_hit'].numpy().astype(float)
+        pr = ans['primitive_ids'].numpy().astype(np.int64)
+        out = []
+        for i in range(len(o)):
+            t, f = th[splits[i]:splits[i + 1]], pr[splits[i]:splits[i + 1]]
+            j = np.argsort(t)
+            t, f = t[j], f[j]
+            k = np.r_[True, np.diff(t) > 1e-4] if len(t) else np.zeros(0, bool)
+            out.append((t[k], self.opaque_ids[f[k]]))
+        return out
 
     def foliage(self, origins, dirs, tmax):
         o, d = np.asarray(origins, float), np.asarray(dirs, float)

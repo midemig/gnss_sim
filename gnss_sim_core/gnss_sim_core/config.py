@@ -19,8 +19,18 @@ DEFAULTS = {
         'cache': {'enabled': True, 'position_resolution_m': 0.05, 'direction_resolution_deg': 0.05},
         'attenuated_usable': True,       # phase 1: a satellite behind foliage still counts as usable
     },
-    'materials': {                       # phase 2 uses the reflection / attenuation values
-        'concrete': {'id': 0}, 'glass': {'id': 1}, 'metal': {'id': 2}, 'vegetation': {'id': 3}, 'ground': {'id': 4},
+    'materials': {
+        # itu_p2040: ITU-R P.2040-3 Table 3 material (permittivity, conductivity); thickness_m: ASSUMPTION per crossing
+        'concrete': {'id': 0, 'itu_p2040': 'concrete', 'thickness_m': 0.2},
+        'glass': {'id': 1, 'itu_p2040': 'glass', 'thickness_m': 0.012},
+        'metal': {'id': 2, 'itu_p2040': 'metal', 'opaque': True},
+        # Weissberger (1982) modified exponential decay, d < 14 m: 0.45 f[GHz]^0.284 dB/m = 0.51 dB/m at L1
+        # (cited in ITU-R P.833 as the in-leaf foliage model); 0 for leafless deciduous trees
+        'vegetation': {'id': 3, 'attenuation_db_per_m': 0.51},
+        'ground': {'id': 4, 'itu_p2040': 'ground', 'opaque': True},
+        # building envelope of extruded footprints: concrete wall with a fraction of windows (unknown: 0 = blind wall)
+        'facade': {'id': 5, 'itu_p2040': 'concrete', 'thickness_m': 0.2, 'window_fraction': 0.0,
+                   'window_material': 'glass'},
     },
     'receiver': {
         # nominal (unobstructed) C/N0 vs elevation. ASSUMPTION: generic open-sky values of a patch antenna and a
@@ -29,6 +39,23 @@ DEFAULTS = {
         'cn0_nominal': {'elevation_deg': [0, 10, 20, 30, 45, 60, 90],
                         'cn0_dbhz': [30.0, 36.0, 40.0, 42.0, 44.0, 45.0, 46.0]},
         'clock_per_system': True,
+        # ---- phase 2
+        'antenna': {        # ASSUMPTION: generic geodetic-grade-less patch: RHCP gain vs elevation, LHCP rejection
+            'rhcp_gain_db': {'elevation_deg': [-90, -30, -10, 0, 10, 30, 60, 90],
+                             'gain_db': [-25.0, -18.0, -12.0, -8.0, -4.0, 0.0, 2.0, 3.0]},
+            'lhcp_rejection_db': 12.0,
+        },
+        'tracking_threshold_dbhz': 10.0,      # signals below are lost (data: 1st percentile tracked = 8 dB-Hz)
+        'navigation_threshold_dbhz': 10.0,    # minimum C/N0 to enter the fix
+        'dll': {'spacing_chips': 1.0, 'bl_hz': 1.0, 't_int_s': 0.02,      # ASSUMPTION (u-blox does not publish)
+                'correlator': {'G': 'BPSK', 'R': 'BPSK', 'E': 'BOC11', 'C': 'BPSK', 'J': 'BPSK'}},
+        'reflections': {'enabled': True, 'max_distance_m': 150.0, 'ground': False, 'min_plane_area_m2': 4.0},
+        'sisre_m': 0.6,                       # ASSUMPTION: broadcast orbit + clock error (1 sigma), drawn per satellite
+        'thermal_noise': True,
+        # C/N0 weighting: the real receiver uses 10-15 dB-Hz signals and stays at 1-2 m outdoors (phase 2 report)
+        'weighting': {'model': 'cn0', 'a_m': 0.3, 'b_m': 0.3, 'cn0_sigma0_m': 1.0, 'cn0_ref_dbhz': 45.0},
+        'covariance': 'residuals',            # residuals | uere | honest
+        'uere_m': 3.0,                        # used by covariance: uere (ASSUMPTION)
         'atmosphere': {
             'iono_residual_fraction': 0.5,   # ASSUMPTION: Klobuchar removes ~50 % rms of the delay (IS-GPS-200)
             'tropo_residual_fraction': 0.1,  # ASSUMPTION: a model corrected receiver leaves ~10 %
