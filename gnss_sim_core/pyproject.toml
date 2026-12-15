@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gnss_sim_core"
+version = "0.1.0"
+description = "Geometric GNSS measurement simulator: ephemerides, visibility, atmosphere, receiver model"
+requires-python = ">=3.9"
+dependencies = ["numpy", "pyyaml", "pymap3d"]
+
+[project.optional-dependencies]
+raycast = ["open3d>=0.17"]
+segmentation = ["scipy"]
+test = ["pytest", "scipy", "gnss-lib-py"]
+
+[tool.setuptools]
+packages = ["gnss_sim_core"]
