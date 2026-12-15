@@ -68,7 +68,7 @@ def timeseries(path, seq, d, A):
     ax[1].set_ylabel('horizontal error [m]')
     ax[1].legend(loc='upper right', ncol=2)
     ax[2].plot(t, sr, color=ORANGE, label='real: reported 2D sigma (NAV-COV)')
-    ax[2].plot(t, ss, color=BLUE, label='sim: reported 2D sigma (residuals)')
+    ax[2].plot(t, ss, color=BLUE, label='sim: reported 2D sigma')
     ax[2].set_yscale('log')
     ax[2].set_ylabel('m')
     ax[2].legend(loc='upper right', ncol=2)

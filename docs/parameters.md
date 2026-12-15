@@ -29,3 +29,12 @@ fase 1 con `make sensitivity` ([`phase1_sensitivity.md`](phase1_sensitivity.md))
 | SISRE de las efemérides broadcast | `receiver.sisre_m` | 0,6 m | SUPUESTO (orden de magnitud del SIS URE de GPS) | Baja (ablación) |
 | Covarianza reportada | `receiver.covariance` | residuals | Modelo de receptor | Variante UERE de 3 m |
 | Reflexiones | `receiver.reflections.*` | on, 150 m, planos de 4 m² o más, sin suelo | Modelo | Variante sin reflexiones |
+| **Filtro de navegación (fase 3): todos supuestos** | `receiver.navigation_filter.*` | ver `config/default.yaml` | u-blox no lo publica; se fijarán con el modelo, el firmware y el YAML del driver | [`phase3_sensitivity.md`](phase3_sensitivity.md) |
+| Modelo dinámico | `navigation_filter.dynamic_model` (+ `dynamic_models`) | portable (1,0 / 0,5 m/s²) | SUPUESTO (nombre de CFG-NAV5 dynModel; la aceleración asociada también es supuesta) | Baja en exterior (1,0–1,2 m) |
+| Suavizado de código | `navigation_filter.code_smoothing.*` | 10 s, enganche a 20 dB-Hz, suelo 0,25 | SUPUESTO (la autocorrelación del error real sugiere un orden de 20 s) | Baja–media |
+| Doppler | `navigation_filter.doppler.*` | 0,05 m/s a 45 dB-Hz | SUPUESTO | Muy alta en interior y transiciones |
+| Gate de innovación | `navigation_filter.innovation_gate_sigma` | 5σ | SUPUESTO | Alta en colas y covarianza |
+| cnoThresh / cnoThreshNumSVs | `navigation_filter.cno_thresh_dbhz`, `cno_thresh_num_svs` | desactivado | Configuración de u-blox | Muy alta en interior |
+| Arranque y reinicio | `init_min_svs`, `init_max_hsigma_m`, `reset_after_bad_epochs` | 5 / 10 m / 3 | SUPUESTO | Causa la cola de arranque de gi1 |
+| Covarianza reportada | `navigation_filter.reported_covariance` | filter | Modelo de hAcc de u-blox desconocido | Muy alta en NEES (90 / 23 / 18) |
+| Máscara de validez | `navigation_filter.pacc_mask_m` | 100 m | u-blox pAcc mask (supuesto) | — |

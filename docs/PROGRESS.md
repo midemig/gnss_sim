@@ -8,8 +8,11 @@
 - [x] Fase 2: reflexiones de un rebote, NLOS, multipath (DLL), vegetación, penetración, receptor WLS y
       covarianzas, NavSatFix, bag de salida, escena v2 (Catastro + IGN MDSn). Informe en
       [`report_phase2.md`](report_phase2.md).
-- [ ] Siguiente propuesto (fase 3): filtro de navegación del receptor (suavizado por portadora y Kalman), RAIM,
-      ventanas en las fachadas, difracción.
+- [x] Fase 3 (con parámetros supuestos, a la espera del modelo de receptor, el firmware y el YAML del driver):
+      filtro de navegación (suavizado de código, Doppler, EKF, gate, reinicio). Informe en
+      [`report_phase3.md`](report_phase3.md).
+- [ ] Pendiente: datos del receptor y del driver → sustituir los supuestos de `receiver.navigation_filter`;
+      ventanas en las fachadas; difracción; modelo de hAcc.
 
 ## Decisiones tomadas (con el usuario)
 
