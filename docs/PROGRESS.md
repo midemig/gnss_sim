@@ -3,10 +3,13 @@
 ## Estado (2026-12-15)
 
 - [x] Fase 1: geometría de satélites, visibilidad y atmósfera. Informe en [`report_phase1.md`](report_phase1.md).
-- [ ] **CHECKPOINT: revisión de la fase 1 por Miguel Ángel** antes de empezar la fase 2. El informe termina con
-      las preguntas abiertas.
-- [ ] Fase 2: reflexiones de un rebote, NLOS, multipath (DLL), vegetación, receptor WLS, NavSatFix, bag de
-      salida.
+- [x] Revisión de la fase 1. Respuestas: sí a la pérdida por material, sí a ITU-R P.833 por defecto, alturas a
+      buscar en fuentes públicas.
+- [x] Fase 2: reflexiones de un rebote, NLOS, multipath (DLL), vegetación, penetración, receptor WLS y
+      covarianzas, NavSatFix, bag de salida, escena v2 (Catastro + IGN MDSn). Informe en
+      [`report_phase2.md`](report_phase2.md).
+- [ ] Siguiente propuesto (fase 3): filtro de navegación del receptor (suavizado por portadora y Kalman), RAIM,
+      ventanas en las fachadas, difracción.
 
 ## Decisiones tomadas (con el usuario)
 
@@ -16,6 +19,17 @@
 2. **Altura de la antena:** suelo del modelo bajo la antena más 0,383 m (palanca de `/tf_static`).
 3. **Secuencias:** se valida con gi1, gi2 y gb1. El modelo del edificio no es preciso y no hay alturas reales.
 4. **Repositorio:** privado, con todo dentro, incluido este fichero.
+
+## Hallazgos de la fase 2
+
+- **Alturas:** Catastro INSPIRE (plantas) más el MDS normalizado del IGN. Edificio 3: cuerpo central 17 m,
+  bloque norte 12 m. Las huellas de Catastro están desplazadas (−0,6, +3,2) m respecto a los muros LiDAR; se
+  corrige.
+- **Exterior:** el error simulado es unas 2 veces el real. El real está filtrado (autocorrelación de 0,95 a
+  1 s) y el simulado es blanco.
+- **C/N0:** Pearson de 0,41 a 0,74 frente a la fase 1.
+- **Interior:** el simulador pierde los satélites (fachadas ciegas) mientras el receptor real los mantiene.
+- **Pesos:** por C/N0 por defecto, con la evidencia de que el receptor usa señales de 10–15 dB-Hz.
 
 ## Hallazgos de la fase 1 que condicionan la fase 2
 
@@ -33,7 +47,9 @@
 ```bash
 cd ~/gnss_sim_ws && python3 -m venv --system-site-packages .venv && .venv/bin/pip install -r src/gnss_sim/requirements.txt
 cd src/gnss_sim
-make validate          # tests + ejemplo sintético + validación fase 1 (~80 s); figuras en docs/figures
+make validate          # tests + ejemplo sintético + validación de las fases 1 y 2 (~5 min); figuras en docs/figures
+make sensitivity2      # sensibilidad de la fase 2 (14 variantes en paralelo, ~20 min)
+make scene_v2          # escena v2 desde Catastro + IGN (FETCH=--fetch para descargar de nuevo)
 make sensitivity       # requiere ~/inout_ws/src/urjc_campus_world (variantes de escena)
 make extract           # regenerar data/urjc/*_gnss.npz desde ~/bagfiles (los bags no están en el repo)
 make scene             # regenerar data/urjc/urjc_scene.npz desde el mundo Gazebo
@@ -50,7 +66,9 @@ El nodo ROS necesita el core y las dependencias de pip en el PYTHONPATH (ver REA
 | `sp3/IGS0OPSRAP_20263170000_01D_15M_ORB.SP3.gz` | órbita rapid IGS (solo GPS), para el test | `igs.bkg.bund.de/root_ftp/IGS/products/2444/` |
 | `urjc/{gi1,gi2,gb1}_gnss.npz` | NAV-PVT, NavSatFix, NAV-COV, NMEA, palanca de antena y primer scan | `make extract` desde `~/bagfiles/gps_inout_*` |
 | `urjc/frames.yaml` | `old2new` y `map2world` congelados | `urjc_campus_world/tools/building_3_scan/common.py` |
-| `urjc/urjc_scene.npz` | escena del mundo `urjc_campus_scan.world` (311 596 triángulos, float32) | `make scene` |
+| `urjc/urjc_scene.npz` | escena v1 del mundo `urjc_campus_scan.world` (311 596 triángulos, float32) | `make scene` |
+| `urjc/urjc_scene_v2.npz`, `urjc_scene_v2_ndsmveg.npz` | escena v2 (Catastro + IGN MDSn), con copas Gazebo o vegetación MDSn | `make scene_v2` |
+| `urjc/sources/` | partes de edificio de Catastro (GML) y MDSn de edificios y vegetación (GeoTIFF) | Catastro INSPIRE WFS, IGN WCS |
 
 ## Pendientes y notas
 

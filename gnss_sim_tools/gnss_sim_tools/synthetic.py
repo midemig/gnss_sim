@@ -51,6 +51,23 @@ def main(argv=None):
                                                                 np.sum((r.state == 1) & (r.el >= 10)),
                                                                 r.dop['hdop'], r.dop['pdop']))
     open(os.path.join(a.out, 'walk.txt'), 'w').write('\n'.join(lines) + '\n')
+    # phase 2: the simulated receiver along the same walk
+    from gnss_sim_core.receiver import PATH_NAMES
+    ms = [sim.measure(t, p, ground_z=0.0) for t, p in zip(t0 + ys + 30, rx)]
+    L2 = ['y [m] | used | NLOS used | herr [m] | reported 1-sigma E/N [m]']
+    for y, m in zip(ys, ms):
+        s_ = m.solution
+        L2.append('%5.0f | %d | %d | %s | %s' % (y, s_.n_used, int(np.sum((m.path == 2) & m.used)),
+                                              '%.2f' % np.linalg.norm(s_.error_enu[:2]) if s_.ok else 'no fix',
+                                              '%.2f/%.2f' % tuple(np.sqrt(np.diag(s_.cov_reported))[:2]) if s_.ok else '-'))
+    open(os.path.join(a.out, 'walk_receiver.txt'), 'w').write('\n'.join(L2) + '\n')
+    print('\n'.join(L2[:4] + ['...']))
+    k = len(ms) // 2
+    print('\nreceiver at y=0: path per satellite')
+    for i in np.flatnonzero(ms[k].epoch.el > 10):
+        print('  %s el %4.1f %-14s C/N0 %5.1f code error %7.2f m' % (ms[k].epoch.prn[i], ms[k].epoch.el[i],
+                                                                     PATH_NAMES[int(ms[k].path[i])], ms[k].cn0[i],
+                                                                     ms[k].code_error_m[i]))
     print('\n'.join(lines[:5] + ['...']))
     r = res[len(res) // 2 + 10]                          # under the tree (y = 10)
     print('\nepoch at y=%.0f: satellite table' % rx[len(res) // 2 + 10, 1])

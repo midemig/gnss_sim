@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 from . import urjc
 
@@ -32,14 +33,23 @@ KEYS = [('open', 'sim_herr_med'), ('facade', 'sim_herr_med'), ('transition', 'si
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=os.path.join(REPO, 'out', 'sensitivity2'))
+    ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) // 2))
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     rows = []
+    procs = []
     for name, ov, scene in VARIANTS:
         d = os.path.join(a.out, name.replace(' ', '_').replace('/', ''))
         if not os.path.exists(os.path.join(d, 'metrics.json')):
-            subprocess.run([sys.executable, '-m', 'gnss_sim_tools.phase2', '--no-figures', '--out', d, '--scene', scene,
-                            '--override', json.dumps(ov)], check=True, stdout=subprocess.DEVNULL)
+            while sum(p.poll() is None for p in procs) >= a.jobs:
+                time.sleep(2)
+            procs.append(subprocess.Popen([sys.executable, '-m', 'gnss_sim_tools.phase2', '--no-figures', '--out', d,
+                                           '--scene', scene, '--override', json.dumps(ov)], stdout=subprocess.DEVNULL))
+    for p in procs:
+        if p.wait() != 0:
+            raise RuntimeError('a sensitivity run failed')
+    for name, ov, scene in VARIANTS:
+        d = os.path.join(a.out, name.replace(' ', '_').replace('/', ''))
         m = json.load(open(os.path.join(d, 'metrics.json')))
         r = [m['pooled'].get(g, {}).get(k) for g, k in KEYS]
         c = m['cn0_all']['all']

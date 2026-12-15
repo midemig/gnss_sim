@@ -7,22 +7,25 @@ Input (parameter ``pose_source``):
 Time: the message/TF stamp (sim time when use_sim_time) + ``time_offset_s`` (e.g. to replay at the recording's
 date) is taken as UTC and converted to GPS time with the leap second table.
 
-Output (phase 1):
-  ~/satellites  diagnostic_msgs/DiagnosticArray: one status per satellite above min_elevation (az, el, state,
-                foliage length, nominal C/N0, usable) and a summary status (usable count, GDOP/PDOP/HDOP/VDOP)
+Output:
+  ~/fix         sensor_msgs/NavSatFix: the simulated receiver's WLS solution, covariance as configured
+                (receiver.covariance: residuals | uere | honest), STATUS_NO_FIX when it has no solution
+  ~/satellites  diagnostic_msgs/DiagnosticArray: one status per satellite above the horizon (az, el, visibility,
+                path type, C/N0, code error, used) and a summary (used count, DOPs, solution error)
   ~/truth       geometry_msgs/PointStamped: the antenna position used (scene frame), for debugging
-The NavSatFix with the simulated receiver's solution and covariance comes with phase 2 (receiver model).
 """
 
 import numpy as np
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import PointStamped, PoseStamped
+from sensor_msgs.msg import NavSatFix, NavSatStatus
 from rclpy.node import Node
 
 from gnss_sim_core.config import load_config
 from gnss_sim_core.scene import Scene
 from gnss_sim_core.simulator import GnssSimulator
+from gnss_sim_core.receiver import PATH_NAMES
 from gnss_sim_core.visibility import STATE_NAMES
 
 
@@ -53,6 +56,9 @@ class GnssSimNode(Node):
         self.antenna_frame = g('antenna_frame')
         self.offset = np.array(g('antenna_offset'), float)
         self.time_offset = float(g('time_offset_s'))
+        p('fix_frame', 'gps_link')
+        self.fix_frame = self.get_parameter('fix_frame').value
+        self.pub_fix = self.create_publisher(NavSatFix, '~/fix', 10)
         self.pub_sats = self.create_publisher(DiagnosticArray, '~/satellites', 10)
         self.pub_truth = self.create_publisher(PointStamped, '~/truth', 10)
         if g('pose_source') == 'pose':
@@ -84,25 +90,45 @@ class GnssSimNode(Node):
 
     def process(self, stamp, rx):
         t_unix = stamp.sec + stamp.nanosec * 1e-9 + self.time_offset
-        r = self.sim.epoch(t_unix, rx)
+        m = self.sim.measure(t_unix, rx)
+        r, sol = m.epoch, m.solution
+        fix = NavSatFix()
+        fix.header.stamp = stamp
+        fix.header.frame_id = self.fix_frame
+        fix.status.service = NavSatStatus.SERVICE_GPS | NavSatStatus.SERVICE_GLONASS | NavSatStatus.SERVICE_GALILEO
+        if sol.ok:
+            lat, lon, h = self.sim.frame.enu2geodetic(sol.enu)
+            fix.latitude, fix.longitude, fix.altitude = float(lat), float(lon), float(h)
+            fix.position_covariance = [float(v) for v in np.asarray(sol.cov_reported).ravel()]
+            fix.position_covariance_type = NavSatFix.COVARIANCE_TYPE_KNOWN
+            fix.status.status = NavSatStatus.STATUS_FIX
+        else:
+            fix.latitude = fix.longitude = fix.altitude = float('nan')
+            fix.status.status = NavSatStatus.STATUS_NO_FIX
+        self.pub_fix.publish(fix)
         arr = DiagnosticArray()
         arr.header.stamp = stamp
         arr.header.frame_id = self.scene_frame
         summ = DiagnosticStatus(name='gnss_sim/summary', hardware_id='gnss_sim',
-                                level=DiagnosticStatus.OK if r.n_usable >= 4 else DiagnosticStatus.WARN,
-                                message='%d usable satellites' % r.n_usable)
+                                level=DiagnosticStatus.OK if sol.ok else DiagnosticStatus.WARN,
+                                message='%d satellites used' % sol.n_used)
         summ.values = [KeyValue(key=k, value='%.3f' % v) for k, v in r.dop.items() if k != 'n'] + \
-            [KeyValue(key='usable', value=str(r.n_usable))]
+            [KeyValue(key='used', value=str(sol.n_used)),
+             KeyValue(key='error_east_m', value='%.3f' % sol.error_enu[0]),
+             KeyValue(key='error_north_m', value='%.3f' % sol.error_enu[1]),
+             KeyValue(key='error_up_m', value='%.3f' % sol.error_enu[2])]
         arr.status.append(summ)
-        for row in r.table():
-            st = DiagnosticStatus(name='gnss_sim/%s' % row['prn'], hardware_id='gnss_sim',
-                                  level=DiagnosticStatus.OK if row['usable'] else DiagnosticStatus.WARN,
-                                  message=STATE_NAMES[row['state']])
-            st.values = [KeyValue(key='azimuth_deg', value='%.2f' % row['az']),
-                         KeyValue(key='elevation_deg', value='%.2f' % row['el']),
-                         KeyValue(key='foliage_m', value='%.2f' % row['foliage_m']),
-                         KeyValue(key='cn0_nominal_dbhz', value='%.1f' % row['cn0_nominal']),
-                         KeyValue(key='usable', value=str(row['usable']).lower())]
+        for i in np.flatnonzero(r.el > 0):
+            st = DiagnosticStatus(name='gnss_sim/%s' % r.prn[i], hardware_id='gnss_sim',
+                                  level=DiagnosticStatus.OK if m.used[i] else DiagnosticStatus.WARN,
+                                  message=PATH_NAMES[int(m.path[i])])
+            st.values = [KeyValue(key='azimuth_deg', value='%.2f' % r.az[i]),
+                         KeyValue(key='elevation_deg', value='%.2f' % r.el[i]),
+                         KeyValue(key='visibility', value=STATE_NAMES[int(r.state[i])]),
+                         KeyValue(key='foliage_m', value='%.2f' % r.foliage_m[i]),
+                         KeyValue(key='cn0_dbhz', value='%.1f' % m.cn0[i]),
+                         KeyValue(key='code_error_m', value='%.3f' % m.code_error_m[i]),
+                         KeyValue(key='used', value=str(bool(m.used[i])).lower())]
             arr.status.append(st)
         self.pub_sats.publish(arr)
         pt = PointStamped()

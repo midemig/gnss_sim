@@ -1,8 +1,9 @@
 # Parámetros calibrables
 
-Estado a 2026-12-15, fase 1. "Sensibilidad" indica cuánto mueve el parámetro las métricas de validación de la
-fase 1 (`make sensitivity`, [`phase1_sensitivity.md`](phase1_sensitivity.md)). Los parámetros de la fase 2 se
-listan con su valor previsto y su fuente; su sensibilidad se medirá en la fase 2.
+Estado a 2026-12-15, fases 1 y 2. "Sensibilidad" indica cuánto mueve el parámetro las métricas de validación:
+fase 1 con `make sensitivity` ([`phase1_sensitivity.md`](phase1_sensitivity.md)), fase 2 con `make sensitivity2`
+([`phase2_sensitivity.md`](phase2_sensitivity.md)). Los valores de la fase 2 se resumen en
+[`report_phase2.md`](report_phase2.md), sección 6.
 
 | parámetro | clave de configuración | valor actual | fuente / estado | sensibilidad medida (fase 1) |
 |---|---|---|---|---|
@@ -15,9 +16,16 @@ listan con su valor previsto y su fuente; su sensibilidad se medirá en la fase 
 | Forma de las copas | `crown_proxy()` | elipsoide ajustado a la malla de cada especie | Derivado del modelo | No medida por separado (los árboles no alteran las métricas) |
 | Alturas de edificios (alas del edificio 3, tejado a 8 m) | modelo | 3,5 m / 8 m | Modelo poco preciso | Alta en facade/transition. No hay alternativa con la que medirla (pendiente de alturas reales) |
 | Resolución de la caché de rayos | `visibility.cache.*` | 5 cm / 0,05° | Numérica | Nula (por debajo de la resolución del modelo) |
-| Atenuación por follaje (fase 2) | `materials.vegetation.attenuation_db_per_m` | ITU-R P.833 (a fijar en la fase 2) | ITU-R P.833 | Datos de noviembre: ~0 dB observados |
-| Pérdida por penetración (propuesta para la fase 2) | `materials.<m>.penetration_loss_db` | — | Los datos piden ~27 dB en interior | — |
-| Reflectividad por material (fase 2) | `materials.<m>.reflection` | Fresnel / tabla | A documentar | — |
-| Ganancia de antena y rechazo de LHCP (fase 2) | `receiver.antenna.*` | — | — | — |
-| Spacing del correlador (fase 2) | `receiver.dll.spacing_chips` | 1 / 0,1 | Configuración del receptor | — |
-| Umbral de tracking (fase 2) | `receiver.tracking_threshold_dbhz` | ~8–10 dB-Hz | Datos: el percentil 1 del C/N0 seguido es 8 dB-Hz | — |
+| Atenuación por follaje | `materials.vegetation.attenuation_db_per_m` | 0,51 dB/m | Weissberger (1982), citado en ITU-R P.833, d < 14 m, a 1,575 GHz; datos de noviembre: ~0 dB | Ver la tabla de la fase 2 (0 y 1,5 dB/m) |
+| Grosor de muros y losas | `materials.concrete.thickness_m`, `materials.facade.thickness_m` | 0,2 m (10,9 dB por cruce, ITU-R P.2040) | SUPUESTO | Alta en interior y transición (variante con 0,1 m) |
+| Fracción de ventana de las fachadas | `materials.facade.window_fraction` | 0 | Desconocida: Catastro no la trae | Alta en interior (variante con 0,3) |
+| Permitividad y conductividad | `materials.<m>.itu_p2040` | ITU-R P.2040-3, tabla 3 | Norma | No variada |
+| Patrón de antena RHCP | `receiver.antenna.rhcp_gain_db` | +3 dBic en el cénit, −8 dB a 0°, −25 dB en el nadir | SUPUESTO (parche genérico) | No variada |
+| Rechazo de LHCP | `receiver.antenna.lhcp_rejection_db` | 12 dB | SUPUESTO | Variante con 6 dB |
+| Spacing del correlador | `receiver.dll.spacing_chips` | 1 chip | SUPUESTO (u-blox no lo publica) | Variante con 0,1 chip |
+| Ancho de banda del DLL / integración | `receiver.dll.bl_hz`, `t_int_s` | 1 Hz / 20 ms | SUPUESTO | Alta en exterior (variante con 0,25 Hz) |
+| Umbral de tracking / navegación | `receiver.tracking_threshold_dbhz`, `navigation_threshold_dbhz` | 10 / 10 dB-Hz | Datos: el percentil 1 del C/N0 seguido es 8 dB-Hz | Variante con 15 dB-Hz |
+| Pesos del WLS | `receiver.weighting.model` | cn0 (σ = 1 m a 45 dB-Hz) | Datos: el receptor usa señales de 10–15 dB-Hz y aun así se queda en 1–2 m | Muy alta (variante por elevación) |
+| SISRE de las efemérides broadcast | `receiver.sisre_m` | 0,6 m | SUPUESTO (orden de magnitud del SIS URE de GPS) | Baja (ablación) |
+| Covarianza reportada | `receiver.covariance` | residuals | Modelo de receptor | Variante UERE de 3 m |
+| Reflexiones | `receiver.reflections.*` | on, 150 m, planos de 4 m² o más, sin suelo | Modelo | Variante sin reflexiones |

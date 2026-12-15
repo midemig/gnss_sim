@@ -1,12 +1,14 @@
 # gnss_sim: a geometric GNSS measurement simulator for indoor/outdoor robots
 
 Given the receiver position, the time and a 3D model of the surroundings, `gnss_sim` computes what a GNSS receiver
-would see: satellites in line of sight, blocked or behind foliage, their nominal C/N0, atmospheric delays and the
-dilution of precision. Phase 2 (in progress) adds single-bounce reflections, NLOS bias, code multipath through a
-DLL model, foliage attenuation and a receiver position solution with its reported covariance.
+would measure: satellites in line of sight, blocked, behind foliage or received through walls and roofs; single-bounce
+specular reflections (NLOS bias and code multipath through a numerical early-minus-late DLL); C/N0 from the antenna
+pattern, Fresnel coefficients (ITU-R P.2040) and penetration/foliage losses; atmospheric residuals; and the receiver's
+weighted least squares fix with the covariance it would report, next to the true error.
 
-Status: **phase 1 done** (geometry, visibility, atmosphere, DOP, validation against real recordings).
-See [`docs/report_phase1.md`](docs/report_phase1.md) (Spanish) and [`docs/PROGRESS.md`](docs/PROGRESS.md).
+Status: **phase 1 and phase 2 done**, validated against real u-blox recordings (indoor/outdoor robot).
+Reports (Spanish): [`docs/report_phase1.md`](docs/report_phase1.md), [`docs/report_phase2.md`](docs/report_phase2.md);
+calibratable parameters: [`docs/parameters.md`](docs/parameters.md); status: [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Layout
 
@@ -39,9 +41,17 @@ ros2 launch gnss_sim_ros gnss_sim.launch.py config:=<repo>/config/urjc.yaml \
   scene:=<repo>/data/urjc/urjc_scene.npz pose_source:=tf scene_frame:=world antenna_frame:=gps_link
 ```
 
-It publishes `~/satellites` (`diagnostic_msgs/DiagnosticArray`: one status per satellite with azimuth, elevation,
-state, foliage length, nominal C/N0, usable; plus a summary with the DOPs) and `~/truth` (antenna position). The
-`sensor_msgs/NavSatFix` with the simulated solution comes with phase 2.
+It publishes `~/fix` (`sensor_msgs/NavSatFix`: the simulated WLS solution with the covariance the receiver would
+report, `receiver.covariance: residuals | uere | honest`), `~/satellites` (`diagnostic_msgs/DiagnosticArray`: per
+satellite azimuth, elevation, visibility, path type LOS / LOS+multipath / NLOS / penetrated / lost, C/N0, code error,
+used; plus a summary with DOPs and the true error) and `~/truth` (antenna position, scene frame).
+
+Offline, a bag can be re-written with the simulated GNSS added or replacing the recorded fix:
+
+```bash
+python -m gnss_sim_tools.bag_sim <in bag> <out bag> --gt urjc:gi1 --exclude '/zed2/.*'      # adds /gnss_sim/*
+python -m gnss_sim_tools.bag_sim <in bag> <out bag> --gt traj.tum --t0 <POSIX> --lever x y z --replace /gps/fix
+```
 
 ## Minimal example
 
@@ -52,10 +62,12 @@ from gnss_sim_core.scene import Scene, box, CONCRETE
 cfg = load_config('config/synthetic.yaml')            # origin, constellations, RINEX file, masks...
 scene = Scene().add(*box([-26, -40, 0], [-6, 40, 20]), CONCRETE)     # a 20 m building west of the street
 sim = GnssSimulator(cfg, scene=scene)
-r = sim.epoch(1794565200.0, [0.0, 0.0, 1.5])         # UTC POSIX time, receiver ENU position [m]
+r = sim.epoch(1794565200.0, [0.0, 0.0, 1.5])         # UTC POSIX time, receiver ENU position [m] (phase 1)
 print(r.n_usable, r.dop['hdop'])
 for row in r.table():                                 # prn, az, el, state (LOS/blocked/attenuated), C/N0...
     print(row)
+m = sim.measure(1794565200.0, [0.0, 0.0, 1.5])       # phase 2: paths, C/N0, pseudorange errors, WLS fix
+print(m.solution.error_enu, m.solution.cov_reported)
 ```
 
 `make synthetic` runs the self-contained example (street with two buildings and a tree, no bag needed).
@@ -63,8 +75,9 @@ for row in r.table():                                 # prn, az, el, state (LOS/
 ## Reproduce the validation
 
 ```bash
-make validate        # tests + synthetic example + phase 1 validation; figures in docs/figures, metrics in out/
+make validate        # tests + synthetic example + phase 1 and 2 validation; figures in docs/figures, metrics in out/
 make sensitivity     # phase 1 metrics with one parameter changed at a time (needs the urjc_campus_world checkout)
+make sensitivity2    # phase 2 metrics with one parameter changed at a time (~45 min)
 ```
 
 Everything `make validate` needs is in `data/`: the broadcast ephemeris and IGS rapid orbit of 2026-11-13, the
@@ -85,5 +98,6 @@ scene built from the Gazebo world (`make scene` regenerates it).
 - Point clouds (e.g. a LiDAR map): `gnss_sim_core.pointcloud.cloud_to_scene` voxelises and labels them
   (`ManualLabels` or the `HeightRoughnessSegmenter` heuristic, limitations in its docstring).
 - Gazebo worlds: `python -m gnss_sim_tools.gazebo_scene world.sdf models_dir out.npz` (material rules on names).
-- Not implemented, documented option: OSM / Catastro footprints extruded with heights, and PNOA LiDAR (IGN)
-  classified points for the vegetation (class 3-5) through `cloud_to_scene`.
+- Public data (implemented for the URJC campus, `gnss_sim_tools.catastro_scene`): Spanish Cadastre INSPIRE building
+  parts (footprint + floors above ground) extruded to the IGN normalised surface model height (MDSn, buildings and
+  vegetation), one slab per storey; `scene.extrude_footprint` works for any footprint source (OSM, cadastre).

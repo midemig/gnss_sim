@@ -4,7 +4,7 @@ export PYTHONPATH := $(CURDIR)/gnss_sim_core:$(CURDIR)/gnss_sim_tools:$(PYTHONPA
 URJC_WORLD ?= $(HOME)/inout_ws/src/urjc_campus_world
 BAGS ?= $(HOME)/bagfiles
 
-.PHONY: all test synthetic validate phase1 sensitivity scene extract ros clean
+.PHONY: all test synthetic validate phase1 phase2 sensitivity sensitivity2 scene scene_v2 extract ros clean
 
 all: test validate
 
@@ -18,10 +18,15 @@ synthetic:
 phase1:
 	$(PYTHON) -m gnss_sim_tools.phase1 --out out/phase1
 
-# reproduces every figure and metric of docs/report_phase1.md from the data committed in data/
-validate: test synthetic phase1
+phase2:
+	$(PYTHON) -m gnss_sim_tools.phase2 --out out/phase2
+
+# reproduces every figure and metric of docs/report_phase{1,2}.md from the data committed in data/
+validate: test synthetic phase1 phase2
 	mkdir -p docs/figures
 	cp out/phase1/figures/*.png out/phase1/figures/*.gif docs/figures/
+	cp out/phase2/figures/*.png docs/figures/
+	cp out/phase2/metrics.md docs/phase2_metrics.md
 	cp out/synthetic/skyplots.png docs/figures/synthetic_skyplots.png
 	cp out/synthetic/grid.png docs/figures/synthetic_grid.png
 	cp out/phase1/metrics.md docs/phase1_metrics.md
@@ -30,11 +35,20 @@ sensitivity:
 	URJC_WORLD=$(URJC_WORLD) $(PYTHON) -m gnss_sim_tools.sensitivity --out out/sensitivity
 	cp out/sensitivity/sensitivity.md docs/phase1_sensitivity.md
 
+sensitivity2:
+	$(PYTHON) -m gnss_sim_tools.sensitivity2 --out out/sensitivity2
+	cp out/sensitivity2/sensitivity.md docs/phase2_sensitivity.md
+
 # regenerate the committed inputs (needs the urjc_campus_world checkout and the original bags)
 scene:
 	$(PYTHON) -m gnss_sim_tools.gazebo_scene $(URJC_WORLD)/worlds/urjc_campus_scan.world \
 	  $(URJC_WORLD)/models:$(URJC_WORLD)/ThirdParty/urjc-building-3-world/models:$(URJC_WORLD)/ThirdParty/urjc-trains-world/models \
 	  data/urjc/urjc_scene.npz
+
+# scene v2: Catastro footprints + IGN MDSn heights (FETCH=--fetch downloads the sources again)
+scene_v2:
+	$(PYTHON) -m gnss_sim_tools.catastro_scene $(FETCH)
+	$(PYTHON) -m gnss_sim_tools.catastro_scene --vegetation ndsm --out data/urjc/urjc_scene_v2_ndsmveg.npz
 
 extract:
 	$(PYTHON) -m gnss_sim_tools.extract $(BAGS)/gps_inout_1 data/urjc/gi1_gnss.npz
