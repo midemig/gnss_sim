@@ -1,0 +1,6 @@
+# synthetic street example (gnss_sim_tools.synthetic): Madrid, GPS + GLONASS + Galileo
+origin: {lat: 40.4168, lon: -3.7038, h: 700.0}
+constellations: [G, R, E]
+ephemeris:
+  rinex: [../data/rinex/BRDC00IGS_R_20263170000_01D_MN.rnx.gz]
+elevation_mask_deg: 10.0

@@ -1,0 +1,29 @@
+# frozen copy of the URJC frame definitions (see source)
+source: 'urjc_campus_world/tools/building_3_scan/common.py (2026-12-15): old2new()
+  fitted to old2new_samples.txt; map2world_xy()'
+map_frame: 'UTM 30N (WGS84) minus utm_origin; z: two_floors lower floor at 0 (old
+  GT -> fixed GT by old2new)'
+world_frame: 'Gazebo urjc_campus_scan.world: ENU at spherical_coordinates (lat, lon),
+  heading 0'
+utm_origin:
+- 430170.0
+- 4459530.0
+world_latlon:
+- 40.283644
+- -3.821479
+world_elevation_sdf: 679.31
+old2new_cxy:
+- - -1.4868642848527974e-05
+  - -0.004909174112554659
+- - 0.0024986250519765238
+  - 0.0009166338011526581
+- - -0.14630983857268556
+  - -4.039447903052077
+old2new_cz:
+- 0.0030700517414509144
+- -0.018337094302282857
+- 0.6005414140018625
+map2world_t0:
+- -0.6014957554871216
+- 33.38668220490217
+map2world_conv_rad: -0.009270044970030686

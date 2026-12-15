@@ -97,7 +97,7 @@ class GnssSimulator:
         prns, sys, freq = self.prns[ok], self.systems[ok], self.freq[ok]
         u = self.directions(rx, sat[ok])
         az, el = az_el(u)
-        mask = c['elevation_mask_deg']
+        mask = c['visibility']['min_elevation_deg']
         n = len(prns)
         if self.backend is not None:
             rxs = np.repeat(rx[None], n, 0)
@@ -112,7 +112,8 @@ class GnssSimulator:
             face = np.full(n, -1)
         bmat = np.where(face >= 0, self.scene.materials[np.maximum(face, 0)], -1) if self.scene is not None \
             else np.full(n, -1)
-        usable = (st == LOS) | ((st == ATTENUATED) & c['visibility']['attenuated_usable'])
+        usable = ((st == LOS) | ((st == ATTENUATED) & c['visibility']['attenuated_usable'])) & \
+            (el >= c['elevation_mask_deg'])
         iono = np.zeros(n)
         tropo = np.zeros(n)
         if compute_atmosphere:
@@ -156,7 +157,7 @@ class GnssSimulator:
         else:
             st = np.where(els >= c['elevation_mask_deg'], LOS, BELOW_MASK)
         st = st.reshape(len(P), S)
-        use = (st == LOS) | ((st == ATTENUATED) & c['visibility']['attenuated_usable'])
+        use = ((st == LOS) | ((st == ATTENUATED) & c['visibility']['attenuated_usable']))
         nvis = use.sum(1).astype(float)
         hd = np.full(len(P), np.nan)
         for i in range(len(P)):

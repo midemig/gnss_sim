@@ -1,0 +1,8 @@
+# URJC campus, Summit XL recordings of 2026-11-13 (gi1, gi2, gb1). Scene frame = Gazebo world of
+# urjc_campus_scan.world (ENU at its spherical_coordinates). origin.h: ellipsoidal height of the world's z = 0,
+# estimated by gnss_sim_tools.phase1 (open-sky GNSS heights minus the model ground under the antenna).
+origin: {lat: 40.283644, lon: -3.821479, h: 730.25}
+constellations: [G, R]      # what the receiver tracks (GSV: GP + GL, no Galileo/BeiDou)
+ephemeris:
+  rinex: [../data/rinex/BRDC00IGS_R_20263170000_01D_MN.rnx.gz]
+elevation_mask_deg: 10.0

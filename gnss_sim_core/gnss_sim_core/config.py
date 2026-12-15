@@ -11,9 +11,10 @@ DEFAULTS = {
     'constellations': ['G', 'R', 'E'],
     'ephemeris': {'rinex': [], 'max_age_s': {}},
     'time': {'leap_seconds': None},                                   # None: table in timeconv.py
-    'elevation_mask_deg': 5.0,                                        # assumption, receiver setting
+    'elevation_mask_deg': 10.0,     # navigation mask (u-blox M8 default CFG-NAV5 minElev = 10 deg; receiver setting)
     'visibility': {
         'ray_backend': 'open3d',
+        'min_elevation_deg': 0.0,        # satellites are ray cast (and reported) from this elevation up
         'ray_origin_offset_m': 0.0,
         'cache': {'enabled': True, 'position_resolution_m': 0.05, 'direction_resolution_deg': 0.05},
         'attenuated_usable': True,       # phase 1: a satellite behind foliage still counts as usable

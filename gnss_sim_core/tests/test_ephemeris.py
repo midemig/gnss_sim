@@ -1,9 +1,13 @@
 import numpy as np
 import pytest
 
-from conftest import NAV, SP3
+import os
 from gnss_sim_core.ephemeris import Ephemerides, glonass_pos_clk, kepler_pos_clk
 from gnss_sim_core.sp3 import read_sp3
+
+DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'data')
+NAV = os.path.join(DATA, 'rinex', 'BRDC00IGS_R_20263170000_01D_MN.rnx.gz')
+SP3 = os.path.join(DATA, 'sp3', 'IGS0OPSRAP_20263170000_01D_15M_ORB.SP3.gz')
 
 
 def test_header(nav):

@@ -1,0 +1,12 @@
+numpy
+pyyaml
+pymap3d
+scipy
+open3d>=0.17
+matplotlib
+pillow
+rosbags
+mcap
+zstandard
+pytest
+gnss-lib-py   # only for a cross-check test (skipped when missing)

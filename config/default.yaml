@@ -1,0 +1,32 @@
+# gnss_sim default configuration (documented copy of gnss_sim_core.config.DEFAULTS).
+# Values marked ASSUMPTION are not measured: calibrate them or keep them as declared hypotheses.
+seed: 0
+origin: {lat: 40.283644, lon: -3.821479, h: 729.5}   # ENU origin of the scene frame (WGS-84, ellipsoidal h)
+constellations: [G, R, E]
+ephemeris:
+  rinex: []                 # broadcast navigation files (RINEX 3/4, .gz ok)
+  max_age_s: {}             # per system override of the ephemeris validity, e.g. {R: 1800}
+time:
+  leap_seconds: null        # GPS-UTC; null: table in gnss_sim_core/timeconv.py
+elevation_mask_deg: 10.0    # navigation mask (receiver setting; u-blox M8 default 10 deg)
+visibility:
+  ray_backend: open3d       # open3d | numpy
+  min_elevation_deg: 0.0    # ray cast and report satellites from this elevation up
+  ray_origin_offset_m: 0.0
+  cache: {enabled: true, position_resolution_m: 0.05, direction_resolution_deg: 0.05}
+  attenuated_usable: true   # phase 1: foliage does not remove a satellite (phase 2 applies dB/m)
+materials:
+  concrete: {id: 0}
+  glass: {id: 1}
+  metal: {id: 2}
+  vegetation: {id: 3}
+  ground: {id: 4}
+receiver:
+  cn0_nominal:              # ASSUMPTION: generic patch antenna + mass-market receiver, open sky
+    elevation_deg: [0, 10, 20, 30, 45, 60, 90]
+    cn0_dbhz: [30.0, 36.0, 40.0, 42.0, 44.0, 45.0, 46.0]
+  clock_per_system: true    # one receiver clock per constellation (inter-system bias)
+  atmosphere:
+    iono_residual_fraction: 0.5    # ASSUMPTION: Klobuchar corrects ~50 % rms
+    tropo_residual_fraction: 0.1   # ASSUMPTION
+    rel_humidity: 0.5              # ASSUMPTION

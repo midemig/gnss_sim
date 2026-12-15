@@ -58,13 +58,13 @@ class Scene:
         return self.vertices.min(0), self.vertices.max(0)
 
     def save_npz(self, path, **meta):
-        np.savez_compressed(path, vertices=self.vertices.astype(np.float64), faces=self.faces.astype(np.int32),
-                            materials=self.materials, **meta)
+        np.savez_compressed(path, vertices=self.vertices.astype(np.float32), faces=self.faces.astype(np.int32),
+                            materials=self.materials.astype(np.uint8), **meta)
 
     @classmethod
     def load_npz(cls, path):
         d = np.load(path)
-        return cls(d['vertices'], d['faces'], d['materials'])
+        return cls(d["vertices"].astype(float), d["faces"], d["materials"].astype(np.int32))
 
 
 # ---------------------------------------------------------------- primitives (synthetic scenes, tests)

@@ -165,3 +165,71 @@ def write_ply(path, vertices, faces, face_values=None):
         fh.write(('\n'.join(hdr) + '\n').encode())
         fh.write(v.tobytes())
         fh.write(rec.tobytes())
+
+
+def read_dae(path):
+    """Minimal COLLADA 1.4 reader: <triangles>/<polylist> of every geometry instanced in the visual scene, with
+    the node <matrix> transforms. -> {material symbol: (vertices, faces)}. Units: <unit meter> is applied."""
+    import xml.etree.ElementTree as ET
+    root = ET.parse(path).getroot()
+    ns = {'c': root.tag[1:root.tag.index('}')]} if root.tag.startswith('{') else {'c': ''}
+    q = (lambda t: '{%s}%s' % (ns['c'], t)) if ns['c'] else (lambda t: t)
+    unit = root.find('%s/%s' % (q('asset'), q('unit')))
+    scale = float(unit.get('meter', 1.0)) if unit is not None else 1.0
+    geoms = {}
+    for g in root.iter(q('geometry')):
+        mesh = g.find(q('mesh'))
+        if mesh is None:
+            continue
+        src = {}
+        for s in mesh.findall(q('source')):
+            fa = s.find(q('float_array'))
+            acc = s.find('%s/%s' % (q('technique_common'), q('accessor')))
+            stride = int(acc.get('stride', 3)) if acc is not None else 3
+            src[s.get('id')] = np.array(fa.text.split(), float).reshape(-1, stride)
+        verts = mesh.find(q('vertices'))
+        vid = verts.get('id')
+        pos_src = [i.get('source')[1:] for i in verts.findall(q('input')) if i.get('semantic') == 'POSITION'][0]
+        parts = []
+        for tag in ('triangles', 'polylist'):
+            for tr in mesh.findall(q(tag)):
+                pe = tr.find(q('p'))
+                if pe is None or not (pe.text or '').strip():
+                    continue
+                inputs = tr.findall(q('input'))
+                stride = max(int(i.get('offset', 0)) for i in inputs) + 1
+                voff = [int(i.get('offset', 0)) for i in inputs if i.get('source')[1:] == vid][0]
+                p = np.array(pe.text.split(), np.int64).reshape(-1, stride)[:, voff]
+                if tag == 'polylist':
+                    vc = np.array(tr.find(q('vcount')).text.split(), int)
+                    f, k = [], 0
+                    for n in vc:
+                        f += [[p[k], p[k + j], p[k + j + 1]] for j in range(1, n - 1)]
+                        k += n
+                    faces = np.array(f, np.int64).reshape(-1, 3)
+                else:
+                    faces = p.reshape(-1, 3)
+                parts.append((tr.get('material', ''), faces))
+        geoms[g.get('id')] = (src[pos_src][:, :3], parts)
+    out = {}
+
+    def walk(node, T):
+        m = node.find(q('matrix'))
+        if m is not None:
+            T = T @ np.array(m.text.split(), float).reshape(4, 4)
+        for ig in node.findall(q('instance_geometry')):
+            gid = ig.get('url')[1:]
+            if gid not in geoms:
+                continue
+            V, parts = geoms[gid]
+            Vt = V @ T[:3, :3].T + T[:3, 3]
+            for mat, faces in parts:
+                pv, pf = out.get(mat, (np.zeros((0, 3)), np.zeros((0, 3), np.int64)))
+                out[mat] = (np.r_[pv, Vt], np.r_[pf, faces + len(pv)])
+        for ch in node.findall(q('node')):
+            walk(ch, T)
+
+    for vs in root.iter(q('visual_scene')):
+        for nd in vs.findall(q('node')):
+            walk(nd, np.eye(4))
+    return {k: (v * scale, f) for k, (v, f) in out.items()}

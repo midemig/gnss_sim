@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gnss_sim_tools"
+version = "0.1.0"
+description = "Offline tools of gnss_sim: bag extraction (no ROS), validation, figures, synthetic example"
+requires-python = ">=3.9"
+dependencies = ["gnss_sim_core", "numpy", "pyyaml", "matplotlib", "rosbags", "mcap", "zstandard", "open3d"]
+
+[tool.setuptools]
+packages = ["gnss_sim_tools"]
