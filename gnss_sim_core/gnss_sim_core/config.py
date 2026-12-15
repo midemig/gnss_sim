@@ -56,6 +56,30 @@ DEFAULTS = {
         'weighting': {'model': 'cn0', 'a_m': 0.3, 'b_m': 0.3, 'cn0_sigma0_m': 1.0, 'cn0_ref_dbhz': 45.0},
         'covariance': 'residuals',            # residuals | uere | honest
         'uere_m': 3.0,                        # used by covariance: uere (ASSUMPTION)
+        # ---- phase 3: receiver navigation filter (navfilter.py). u-blox does not publish it: ALL ASSUMPTIONS,
+        # to be replaced by the receiver model / firmware / driver configuration (CFG-NAV5/NAVX5) when known.
+        'navigation_filter': {
+            'enabled': True,
+            'dynamic_model': 'portable',      # u-blox CFG-NAV5 dynModel name; mapped to accelerations below
+            'dynamic_models': {               # white-acceleration PSD per model, horizontal / vertical [m/s^2]
+                'stationary': {'accel_h': 0.05, 'accel_v': 0.05},
+                'pedestrian': {'accel_h': 0.5, 'accel_v': 0.2},
+                'portable': {'accel_h': 1.0, 'accel_v': 0.5},
+                'automotive': {'accel_h': 2.0, 'accel_v': 0.3},
+            },
+            'clock': {'bias_psd': 0.1, 'drift_psd': 0.01},       # m^2/s, m^2/s^3 (TCXO class)
+            'code_smoothing': {'enabled': True, 'time_s': 10.0, 'carrier_lock_dbhz': 20.0, 'variance_floor': 0.25},
+            'doppler': {'enabled': True, 'sigma_mps_at_45': 0.05},
+            'innovation_gate_sigma': 5.0,
+            'cno_thresh_dbhz': 0.0,           # u-blox cnoThresh / cnoThreshNumSVs (0: off)
+            'cno_thresh_num_svs': 0,
+            'pacc_mask_m': 100.0,             # fix flagged invalid above this horizontal 1-sigma
+            'reported_covariance': 'filter',  # filter | snapshot | max (u-blox hAcc model unknown)
+            'init_min_svs': 5,
+            'init_max_hsigma_m': 10.0,
+            'reset_after_bad_epochs': 3,
+            'init_velocity_sigma_mps': 2.0,
+        },
         'atmosphere': {
             'iono_residual_fraction': 0.5,   # ASSUMPTION: Klobuchar removes ~50 % rms of the delay (IS-GPS-200)
             'tropo_residual_fraction': 0.1,  # ASSUMPTION: a model corrected receiver leaves ~10 %

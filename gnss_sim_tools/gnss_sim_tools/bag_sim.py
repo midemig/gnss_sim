@@ -37,7 +37,7 @@ def load_truth(spec, lever, t0):
     return a[:, 0] + t0, a[:, 1:3], yaw, np.asarray(lever if lever is not None else [0, 0, 0], float)
 
 
-def to_msgs(store, m, stamp_ns, frame_id, rx, scene_frame):
+def to_msgs(store, m, stamp_ns, frame_id, rx, scene_frame, fo=None):
     from rosbags.typesys.stores.ros2_jazzy import (builtin_interfaces__msg__Time as Time,
                                                    diagnostic_msgs__msg__DiagnosticArray as DA,
                                                    diagnostic_msgs__msg__DiagnosticStatus as DS,
@@ -49,9 +49,10 @@ def to_msgs(store, m, stamp_ns, frame_id, rx, scene_frame):
                                                    std_msgs__msg__Header as H)
     t = Time(sec=int(stamp_ns // 10 ** 9), nanosec=int(stamp_ns % 10 ** 9))
     s = m.solution
-    if s.ok:
-        lat, lon, h = m_frame.enu2geodetic(s.enu)
-        cov = np.asarray(s.cov_reported, float).ravel()
+    ok, enu, cov = (fo.ok, fo.enu, fo.cov_enu) if fo is not None else (s.ok, s.enu, s.cov_reported)
+    if ok:
+        lat, lon, h = m_frame.enu2geodetic(enu)
+        cov = np.asarray(cov, float).ravel()
         status = St(status=0, service=3)
     else:
         lat = lon = h = np.nan
@@ -111,6 +112,13 @@ def main(argv=None):
         ts = np.arange(tt[0], tt[-1], 1.0 / a.rate)
         epochs = [(int(t * 1e9), int(t * 1e9), 'gps_link') for t in ts]
     sims = []
+    from gnss_sim_core.navfilter import ReceiverFilter
+    rf = ReceiverFilter(sim) if cfg['receiver']['navigation_filter']['enabled'] else None
+
+    def antenna(t):
+        g = dict(xy_world=np.c_[np.interp(t, tt, xy[:, 0]), np.interp(t, tt, xy[:, 1])],
+                 yaw_world=np.atleast_1d(np.interp(t, tt, yaw)))
+        return urjc.antenna_xy(g, lever)
     for st, log, fid in epochs:
         t = st * 1e-9
         if t < tt[0] or t > tt[-1]:
@@ -120,8 +128,14 @@ def main(argv=None):
         axy = urjc.antenna_xy(g, lever)
         z = phase1.ground_height(be, scene, axy)
         rx = np.r_[axy[0], z[0] + lever[2]]
-        sims.append((log, st, fid, rx, sim.measure(t, rx, ground_z=z[0])))
-    print('%d simulated epochs, fix in %d' % (len(sims), sum(s[4].solution.ok for s in sims)))
+        if rf is not None:
+            v = np.r_[(antenna(t + 0.25) - antenna(t - 0.25))[0] / 0.5, 0.0]
+            m, fo = rf.step(t, rx, v, ground_z=z[0])
+        else:
+            m, fo = sim.measure(t, rx, ground_z=z[0]), None
+        sims.append((log, st, fid, rx, m, fo))
+    print('%d simulated epochs, fix in %d' % (len(sims), sum((s[5].ok if s[5] is not None else s[4].solution.ok)
+                                                             for s in sims)))
     out_fix = a.replace or '/gnss_sim/fix'
     with Writer(a.out, version=9, storage_plugin=StoragePlugin.MCAP) as w:
         conns = {}
@@ -135,8 +149,8 @@ def main(argv=None):
         cf = w.add_connection(out_fix, 'sensor_msgs/msg/NavSatFix', typestore=store)
         cd = w.add_connection('/gnss_sim/satellites', 'diagnostic_msgs/msg/DiagnosticArray', typestore=store)
         ct = w.add_connection('/gnss_sim/truth', 'geometry_msgs/msg/PointStamped', typestore=store)
-        for log, st, fid, rx, m in sims:
-            fix, diag, truth = to_msgs(store, m, st, fid, rx, a.scene_frame)
+        for log, st, fid, rx, m, fo in sims:
+            fix, diag, truth = to_msgs(store, m, st, fid, rx, a.scene_frame, fo)
             w.write(cf, log, store.serialize_cdr(fix, 'sensor_msgs/msg/NavSatFix'))
             w.write(cd, log, store.serialize_cdr(diag, 'diagnostic_msgs/msg/DiagnosticArray'))
             w.write(ct, log, store.serialize_cdr(truth, 'geometry_msgs/msg/PointStamped'))

@@ -184,6 +184,7 @@ class Measurement:
     sigma_m: np.ndarray             # thermal sigma at the simulated C/N0
     pseudorange: np.ndarray
     solution: object = None
+    arrival: np.ndarray = None      # (S, 3) ENU direction the tracked signal arrives from (echo for NLOS)
 
     @property
     def total_error_m(self):
@@ -236,6 +237,7 @@ def _measure(self, t_unix, rx_enu, ground_z=None, x0_enu=None):
     rng = np.random.default_rng([int(c['seed']), int(round(ep.t_gps * 1000)) % (2 ** 32)])
     out = {k: np.full(n, np.nan) for k in ('cn0', 'code', 'noise', 'sigma')}
     path = np.full(n, 4)
+    arrival = u.copy()
     nref = np.zeros(n, int)
     tracked = np.zeros(n, bool)
     lam = C_LIGHT / freq
@@ -271,6 +273,7 @@ def _measure(self, t_unix, rx_enu, ground_z=None, x0_enu=None):
         strongest_refl = len(ak) and ak.max() > a0
         if strongest_refl:
             path[i] = 2                                   # NLOS (or an echo stronger than the attenuated direct)
+            arrival[i] = refl.arrival[k[int(np.argmax(ak))]]
         elif ep.state[i] != BLOCKED:
             path[i] = 1 if len(ak) else 0                 # LOS (possibly through foliage), with or without echoes
         else:
@@ -281,7 +284,7 @@ def _measure(self, t_unix, rx_enu, ground_z=None, x0_enu=None):
     rx_ecef = self.frame.enu2ecef(rx)
     rho = np.linalg.norm(sat - rx_ecef, axis=1) + np.nan_to_num(out['code']) + np.nan_to_num(out['noise']) + atm + sis
     m = Measurement(ep, path, loss, nref, out['cn0'], tracked, used, out['code'], out['noise'], atm, sis,
-                    out['sigma'], rho)
+                    out['sigma'], rho, arrival=arrival)
     m.solution = _solve(self, m, sat, rx, x0_enu)
     return m
 
