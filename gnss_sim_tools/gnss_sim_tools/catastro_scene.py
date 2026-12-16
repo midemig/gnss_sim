@@ -91,7 +91,9 @@ def estimate_shift(parts_xy, wall_pts, search=4.0, step=0.1):
     return np.array(best[1:]), float(best[0]), float(np.mean(np.where(np.isfinite(d0), d0, 1.5)))
 
 
-def build(vegetation="gazebo", storey=None, min_pixels=6, crown_base_fraction=0.4, base_scene=None):
+def build(vegetation="gazebo", storey=None, min_pixels=6, crown_base_fraction=0.4, base_scene=None, overrides=None):
+    """overrides: {part id suffix (e.g. 'part31'): {'floors': n, 'height_m': h}} for parts the cadastre gets wrong."""
+    overrides = overrides or {}
     fr = urjc.frames()
     O = np.array(fr['utm_origin'])
     parts = read_parts(os.path.join(SRC, 'catastro_buildingparts.gml'))
@@ -131,6 +133,12 @@ def build(vegetation="gazebo", storey=None, min_pixels=6, crown_base_fraction=0.
     sc.merge(g)
     rows = []
     for p, w, (h, npx) in zip(parts, world, heights):
+        ov = next((v for k, v in overrides.items() if p['id'].endswith(k)), None)
+        bottom = 0.0
+        if ov:
+            p = dict(p, floors=ov.get('floors', p['floors']))
+            h = ov.get('height_m', p['floors'] * storey)
+            bottom = ov.get('bottom_m', 0.0)
         if p['floors'] <= 0:
             continue
         w = w + shift
@@ -138,6 +146,9 @@ def build(vegetation="gazebo", storey=None, min_pixels=6, crown_base_fraction=0.
         z0 = float(np.min(ground_at(w))) - 0.3
         top = z0 + 0.3 + H
         slabs = [z0 + 0.3 + k * H / p['floors'] for k in range(1, p['floors'])]
+        if bottom > 0:                     # elevated walkway: free below, its floor at bottom_m
+            z0 = z0 + 0.3 + bottom
+            slabs = [s_ for s_ in slabs if s_ > z0]
         sc.merge(extrude_footprint(w, z0, top, slabs, CONCRETE, wall_material=FACADE))
         rows.append((p['id'], p['floors'], H, 'mdsn' if np.isfinite(h) else 'floors', npx, w.mean(0)))
     if vegetation == 'gazebo':
@@ -169,10 +180,19 @@ def main(argv=None):
     ap.add_argument('--fetch', action='store_true')
     ap.add_argument('--vegetation', default='gazebo', choices=['gazebo', 'ndsm', 'none'])
     ap.add_argument('--out', default=os.path.join(urjc.DATA, 'urjc_scene_v2.npz'))
+    ap.add_argument('--override', action='append', default=[],
+                    help='PART:FLOORS[:HEIGHT_M[:BOTTOM_M]], e.g. part31:3:13.5 (repeatable)')
     a = ap.parse_args(argv)
     if a.fetch or not os.path.exists(os.path.join(SRC, 'catastro_buildingparts.gml')):
         fetch()
-    sc, info, rows = build(a.vegetation)
+    # known corrections of the cadastre: part30 is the walkway bridge over the street south of building 3 (the robot
+    # drives under it in gi1, gi2, gb1 = gps_inout_bridge_1): floors at 4.5 m, open at street level
+    ov = {'part30': dict(floors=2, height_m=9.0, bottom_m=4.5)}
+    for o in a.override:
+        f = o.split(':')
+        ov[f[0]] = dict(floors=int(f[1]), **({'height_m': float(f[2])} if len(f) > 2 else {}),
+                        **({'bottom_m': float(f[3])} if len(f) > 3 else {}))
+    sc, info, rows = build(a.vegetation, overrides=ov)
     print('footprint shift (world) %s m, chamfer %.2f -> %.2f m, storey height %.2f m' % (
         np.round(info['shift_world_m'], 2), info['chamfer_before_m'], info['chamfer_after_m'], info['storey_height_m']))
     for r in rows:
