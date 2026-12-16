@@ -1,6 +1,6 @@
 # Avances, instrucciones y estado
 
-## Estado (2026-12-15)
+## Estado (2026-12-16)
 
 - [x] Fase 1: geometría de satélites, visibilidad y atmósfera. Informe en [`report_phase1.md`](report_phase1.md).
 - [x] Revisión de la fase 1. Respuestas: sí a la pérdida por material, sí a ITU-R P.833 por defecto, alturas a
@@ -17,7 +17,13 @@
 - [x] Fase 5: atmósfera de cada sesión (meteorología real, factor ionosférico, IONEX opcional) frente al modelo
       del receptor, y errores reales de órbita y reloj de GPS a partir de productos precisos. Informe en
       [`report_phase5.md`](report_phase5.md). En exterior se reproduce la mediana real a ±5 cm.
+- [x] Validación repetida con la pasarela part30 corregida en la escena v2 (informe de la fase 5, §5): cambios
+      pequeños (fachadas 1,05 m, transición 3,44 m, interior 15,8 m).
+- [x] El simulador se usa como fuente GNSS del banco de pruebas INOUT (`midemig/inout_sim`, `bench/`). Estado en
+      `inout_sim/docs/ESTADO_BANCO_SIMULADO.md`: piloto de 20 secuencias casi completo (falta la seq_074).
 - [ ] Pendiente:
+  - GNSS en interior: modelo de señal débil o NLOS (el real sigue ~14 satélites a ~15 dB-Hz; el simulado ~4). No
+    es por el número de plantas, comprobado;
   - variables propuestas en el informe de la fase 5, §4: interferencia del robot, antena y cuerpo, vegetación por
     fecha y lluvia, obstáculos dinámicos;
   - grabación con RTK (o con dos receptores) para calibrar `receiver.rtk` y validar;
