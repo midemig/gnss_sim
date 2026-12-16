@@ -94,3 +94,19 @@ Para calibrarlas convendría aprovechar la próxima grabación:
 
 - unos minutos con el robot parado al aire libre, con la cámara ZED encendida y apagada;
 - anotar qué antena lleva y dónde va montada.
+
+## 5. Actualización: pasarela elevada (part30)
+
+Se ha corregido en la escena v2 la pieza catastral part30, que es la pasarela elevada al sur del edificio 3
+(suelo a 4,5 m) y no un bloque macizo. Al repetir `make validate` (fase 3, con filtro), las medianas cambian poco:
+
+| segmento | antes | con la pasarela | real |
+|---|---|---|---|
+| cielo abierto | 0,87 m | 0,87 m | 0,83 m |
+| árboles | 0,69 m | 0,69 m | 0,72 m |
+| fachadas | 1,13 m | **1,05 m** | 1,11 m |
+| transición | 2,93 m | **3,44 m** | 3,98 m |
+| interior | 14,3 m | **15,8 m** | 23,4 m |
+
+Las conclusiones no cambian. La pasarela solo afecta a los tramos que pasan bajo ella o junto a ella, que son
+de transición o interiores.
