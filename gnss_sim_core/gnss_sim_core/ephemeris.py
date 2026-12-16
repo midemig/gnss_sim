@@ -84,6 +84,21 @@ class Ephemerides:
                 pos[m], clk[m] = kepler_pos_clk(recs[j], t[m])
         return pos, clk
 
+    def clock_poly(self, prn, t):
+        """broadcast clock polynomial only (no relativistic term, no group delay) [s]: the quantity comparable with
+        IGS precise clocks (ionosphere-free, relativistic correction excluded). NaN without ephemeris."""
+        if prn not in self._recs:
+            return np.nan
+        recs, _ = self._recs[prn]
+        j = self.select(prn, t)[0]
+        if j < 0:
+            return np.nan
+        r = recs[j]
+        if prn[0] == 'R':
+            return float(r['clk_bias'] + r['rel_freq_bias'] * (t - r['toe_gps']))
+        dt = _wrap_week(t - r['toc_gps'])
+        return float(r['af0'] + r['af1'] * dt + r['af2'] * dt * dt)
+
     def at_reception(self, t_rx, rx_ecef=None, prns=None, iterations=2):
         """Positions (S, 3) at the transmission time of the signal received at t_rx (scalar GPS time), in the
         ECEF frame of the reception time (Sagnac / Earth rotation during the flight), and clocks (S,).

@@ -14,7 +14,12 @@
 - [x] Fase 4: emulador del ZED-F9P-04B-01 (simpleRTK2B) con el driver real y el launch del robot (summitXL),
       estación base y caster NTRIP, `ntrip_client` del robot, enlaces de corrección (internet y radio) y RTK de
       nivel A. Informe en [`report_phase4.md`](report_phase4.md).
+- [x] Fase 5: atmósfera de cada sesión (meteorología real, factor ionosférico, IONEX opcional) frente al modelo
+      del receptor, y errores reales de órbita y reloj de GPS a partir de productos precisos. Informe en
+      [`report_phase5.md`](report_phase5.md). En exterior se reproduce la mediana real a ±5 cm.
 - [ ] Pendiente:
+  - variables propuestas en el informe de la fase 5, §4: interferencia del robot, antena y cuerpo, vegetación por
+    fecha y lluvia, obstáculos dinámicos;
   - grabación con RTK (o con dos receptores) para calibrar `receiver.rtk` y validar;
   - firmware y YAML exactos para los supuestos de `navigation_filter`;
   - ventanas en las fachadas;

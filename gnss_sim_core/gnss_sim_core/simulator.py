@@ -73,6 +73,8 @@ class GnssSimulator:
         self._cn0_val = np.asarray(tab['cn0_dbhz'], float)
         self.leap = c['time']['leap_seconds']
         self._sky_t = None
+        self.atmos = None             # AtmosphereModel of the session (lazy)
+        self._precise = {}            # day -> PreciseOrbitClock or None (ephemeris.truth: precise)
 
     def _set_nav(self, nav):
         c = self.cfg
@@ -140,17 +142,28 @@ class GnssSimulator:
             (el >= c['elevation_mask_deg'])
         iono = np.zeros(n)
         tropo = np.zeros(n)
+        ra = c['receiver']['atmosphere']
+        iono_res = np.zeros(n)
+        tropo_res = np.zeros(n)
         if compute_atmosphere:
             lat, lon, h = self.frame.enu2geodetic(rx)
-            if self.klob is not None:
-                _, tow = gps_to_week_tow(t_gps)
-                iono = atm.klobuchar(lat, lon, az, np.maximum(el, 0), tow, self.klob[0], self.klob[1], freq)
-            ra = c['receiver']['atmosphere']
-            tropo = atm.tropo_slant(np.maximum(el, 0.5), lat, h, day_of_year(t_gps), ra['rel_humidity'])
-        ra = c['receiver']['atmosphere']
+            _, tow = gps_to_week_tow(t_gps)
+            doy = day_of_year(t_gps)
+            if ra.get('model', 'physical') == 'fraction':          # legacy: residual = fraction of the model
+                if self.klob is not None:
+                    iono = atm.klobuchar(lat, lon, az, np.maximum(el, 0), tow, self.klob[0], self.klob[1], freq)
+                tropo = atm.tropo_slant(np.maximum(el, 0.5), lat, h, doy, ra['rel_humidity'])
+                iono_res, tropo_res = iono * ra['iono_residual_fraction'], tropo * ra['tropo_residual_fraction']
+            else:                                                  # session atmosphere (truth) - receiver model
+                if self.atmos is None:
+                    from .atmosphere_state import AtmosphereModel
+                    self.atmos = AtmosphereModel(c, self.frame)
+                iono, im = self.atmos.iono(t_unix, tow, lat, lon, az, el, freq, self.klob, ra)
+                tropo, tm = self.atmos.tropo(t_unix, np.maximum(el, 0.5), lat, h, doy, ra)
+                iono_res, tropo_res = iono - im, tropo - tm
         d = dop(u[usable], sys[usable], c['receiver']['clock_per_system'])
         return EpochResult(float(t_unix), t_gps, rx, prns, az, el, st, fol, bmat, self.cn0_nominal(el), iono, tropo,
-                           iono * ra['iono_residual_fraction'], tropo * ra['tropo_residual_fraction'], usable, d)
+                           iono_res, tropo_res, usable, d)
 
     def run(self, t_unix, rx_enu, **kw):
         return [self.epoch(t, p, **kw) for t, p in zip(np.atleast_1d(t_unix), np.atleast_2d(rx_enu))]
@@ -304,11 +317,29 @@ def _measure(self, t_unix, rx_enu, ground_z=None, x0_enu=None):
         else:
             path[i] = 3                                   # direct through walls/roofs
     atm = ep.iono_residual_m + ep.tropo_residual_m
+    truth_mode = c['ephemeris'].get('truth', 'random')
+    ure = {}
+    if truth_mode == 'precise':
+        day = int((ep.t_gps + 315964800 - 18) // 86400)
+        if day not in self._precise:
+            from .precise import PreciseOrbitClock
+            self._precise[day] = PreciseOrbitClock.for_day(ep.t_gps, c['ephemeris'].get('precise_cache_dir'))
+        pc = self._precise[day]
+        if pc is not None:
+            rx_e = self.frame.enu2ecef(rx)
+            t_tx = ep.t_gps - 0.075
+            for p in ep.prn:
+                if p[0] != 'G':
+                    continue
+                sb, _ = self.eph.pos_clk(p, t_tx)
+                v = pc.ure(p, t_tx, sb[0], self.eph.clock_poly(p, t_tx), rx_e) if np.all(np.isfinite(sb)) else None
+                if v is not None:
+                    ure[p] = v
     for p in ep.prn:
         if p not in self._sisre:
             self._sisre[p] = np.random.default_rng([int(c['seed']), sum(ord(ch) * 131 ** k for k, ch in
                                                                        enumerate(p))]).normal(0, rc['sisre_m'])
-    sis = np.array([self._sisre[p] for p in ep.prn])
+    sis = np.array([ure.get(p, self._sisre[p]) for p in ep.prn])
     used = tracked & (ep.el >= c['elevation_mask_deg']) & (np.nan_to_num(out['cn0']) >= rc['navigation_threshold_dbhz'])
     rx_ecef = self.frame.enu2ecef(rx)
     rho = np.linalg.norm(sat - rx_ecef, axis=1) + np.nan_to_num(out['code']) + np.nan_to_num(out['noise']) + atm + sis

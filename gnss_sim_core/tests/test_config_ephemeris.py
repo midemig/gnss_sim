@@ -13,7 +13,9 @@ def test_include_and_validation_config():
     assert val['ephemeris']['rinex'][0].endswith('BRDC00IGS_R_20263170000_01D_MN.rnx.gz')
     assert os.path.exists(val['ephemeris']['rinex'][0])
     assert val['constellations'] == live['constellations'] == ['G', 'R']
-    assert val['receiver']['atmosphere']['iono_residual_fraction'] == 0.05
+    assert val['receiver']['atmosphere']['ionosphere_model'] == 'dual_frequency'
+    assert val['atmosphere']['troposphere']['source'] == 'open_meteo' and val['ephemeris']['truth'] == 'precise'
+    assert val['atmosphere']['troposphere']['cache_dir'].endswith('data/meteo')
 
 
 def test_automatic_ephemerides_are_lazy(tmp_path):

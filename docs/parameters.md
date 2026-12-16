@@ -53,3 +53,12 @@ fase 1 con `make sensitivity` ([`phase1_sensitivity.md`](phase1_sensitivity.md))
 | Enlace por radio | `freq_mhz`, `tx_power_dbm`, `tx_gain_dbi`, `rx_gain_dbi`, `path_loss_exponent`, `sensitivity_dbm`, `shadowing_db`, `base_antenna_height_m` | 868 MHz, 27 dBm, 2 / 2 dBi, 2,7, −110 dBm, 4 dB, 2 m | Parámetros del módem | Ver los escenarios de radio |
 | L2 en el GSV del emulador | `l2_cn0_offset_db` (perfil del emulador) | −4 dB | SUPUESTO | Solo afecta a lo que se ve en el NMEA |
 | Residuo ionosférico (ZED-F9P bifrecuencia) | `receiver.atmosphere.iono_residual_fraction` en `config/urjc.yaml` | 0,05 | SUPUESTO: la bifrecuencia elimina el primer orden | Ver la sección 7 de `report_phase4.md` |
+| **Atmósfera de la sesión (fase 5)** | `atmosphere.*` | ver `config/default.yaml` | [`report_phase5.md`](report_phase5.md) | — |
+| Fuente de la troposfera real | `atmosphere.troposphere.source` | `random` (por defecto) / `open_meteo` (URJC) | Open-Meteo: ERA5 o predicción | URJC: con un 81 % de humedad real, residuo de +8 a +29 cm |
+| Climatología del sorteo por sesión | `atmosphere.troposphere.random.*` | σP 8 hPa, T 15 ± 8 °C, HR 0,2–0,95 | SUPUESTO | Varía entre sesiones (`session_seed`) |
+| Factor ionosférico de sesión | `atmosphere.ionosphere.scale_mean`, `scale_sigma` | 1,0 / 0,3 (log-normal) | SUPUESTO (Klobuchar corrige ~50 % rms) | Monofrecuencia: alto; bifrecuencia: bajo |
+| Mapa ionosférico real | `atmosphere.ionosphere.source: ionex`, `ionex_file` | — | GIM IGS/CODE (CDDIS, con cuenta) | — |
+| Ondulación del geoide | `atmosphere.geoid_undulation_m` | 0 / 50,2 (URJC, del GGA) | GGA del receptor | ~1 cm en ZHD |
+| Modelo troposférico del receptor | `receiver.atmosphere.troposphere_model`, `rel_humidity` | standard, 0,5 | SUPUESTO | Define el residuo |
+| Modelo ionosférico del receptor | `receiver.atmosphere.ionosphere_model`, `dual_frequency_residual_fraction` | klobuchar / dual_frequency (URJC), 0,02 | SUPUESTO para el 2 % | — |
+| Error de efemérides por satélite | `ephemeris.truth` | random / precise (URJC) | IGS rapid SP3 + CLK + ANTEX (GPS) | 13-nov: 0,61 m rms real; elimina la dependencia de la semilla |

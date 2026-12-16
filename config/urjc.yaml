@@ -7,7 +7,15 @@ constellations: [G, R]      # what the receiver tracks (GSV: GP + GL, no Galileo
 # configured by the KumarRobotics ublox driver with summitXL robot_bringup/config/sensors/gps/rover.yaml
 receiver:
   atmosphere:
-    iono_residual_fraction: 0.05   # ASSUMPTION: dual-frequency receiver removes the first-order ionosphere
+    ionosphere_model: dual_frequency     # L1/L2 receiver: removes the first-order ionosphere (residual 2 %, ASSUMPTION)
+# the session's atmosphere: the real weather of the date and place (Open-Meteo, cached); geoid: EGM at the campus
+atmosphere:
+  troposphere: {source: open_meteo}
+  geoid_undulation_m: 50.2               # from the receiver's own GGA (geoid separation field)
+# true broadcast orbit/clock errors from the IGS rapid products of the date (GPS; available ~17 h after the day,
+# random draw before that and for GLONASS)
+ephemeris:
+  truth: precise
 # ephemeris: not set -> the broadcast ephemerides of the simulated date (today when simulating live), downloaded
 # from BKG and cached in ~/.cache/gnss_sim/rinex. Set ephemeris.rinex to use specific files.
 elevation_mask_deg: 10.0

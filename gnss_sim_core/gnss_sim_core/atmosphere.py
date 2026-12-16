@@ -45,9 +45,18 @@ def standard_atmosphere(h, rel_humidity=0.5):
     return p, T, e
 
 
-def saastamoinen_zenith(lat_deg, h, rel_humidity=0.5):
-    """(zenith hydrostatic delay, zenith wet delay) [m]."""
-    p, T, e = standard_atmosphere(h, rel_humidity)
+def vapour_pressure(T_kelvin, rel_humidity):
+    """water vapour partial pressure [hPa] (saturation formula of the RTKLIB form of Saastamoinen)."""
+    return 6.108 * rel_humidity * np.exp((17.15 * T_kelvin - 4684.0) / (T_kelvin - 38.45))
+
+
+def saastamoinen_zenith(lat_deg, h, rel_humidity=0.5, met=None):
+    """(zenith hydrostatic delay, zenith wet delay) [m]; met = (P hPa, T K, RH) overrides the standard atmosphere."""
+    if met is None:
+        p, T, e = standard_atmosphere(h, rel_humidity)
+    else:
+        p, T, rh = met
+        e = vapour_pressure(T, rh)
     lat = np.deg2rad(lat_deg)
     zhd = 0.0022768 * p / (1 - 0.00266 * np.cos(2 * lat) - 0.00028 * np.maximum(h, 0) / 1e3)
     zwd = 0.002277 * (1255.0 / T + 0.05) * e
@@ -86,8 +95,8 @@ def niell(el_deg, lat_deg, h, doy):
     return _mapf(s, *ah) + dm, _mapf(s, *v[6:9])
 
 
-def tropo_slant(el_deg, lat_deg, h, doy, rel_humidity=0.5):
-    """Slant tropospheric delay [m]."""
-    zhd, zwd = saastamoinen_zenith(lat_deg, h, rel_humidity)
+def tropo_slant(el_deg, lat_deg, h, doy, rel_humidity=0.5, met=None):
+    """Slant tropospheric delay [m] (standard atmosphere, or the surface weather met = (P hPa, T K, RH))."""
+    zhd, zwd = saastamoinen_zenith(lat_deg, h, rel_humidity, met)
     mh, mw = niell(el_deg, lat_deg, h, doy)
     return zhd * mh + zwd * mw

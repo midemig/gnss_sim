@@ -10,7 +10,22 @@ DEFAULTS = {
     'origin': {'lat': 40.283644, 'lon': -3.821479, 'h': 729.5},     # ENU origin of the scene (WGS-84)
     'constellations': ['G', 'R', 'E'],
     # rinex: [] or 'auto' -> the broadcast file of the simulated date, downloaded from BKG and cached (ephemeris_provider)
-    'ephemeris': {'rinex': [], 'max_age_s': {}, 'cache_dir': None, 'refresh_s': 300.0},
+    'ephemeris': {'rinex': [], 'max_age_s': {}, 'cache_dir': None, 'refresh_s': 300.0,
+                  # broadcast orbit/clock error of each satellite: 'random' (receiver.sisre_m draw) or 'precise' (the true
+                  # error: broadcast vs IGS rapid SP3 + CLK of the date, GPS; others fall back to random)
+                  'truth': 'random', 'precise_cache_dir': None},
+    # the atmosphere of the session (truth); the receiver corrects with receiver.atmosphere (atmosphere_state.py)
+    'atmosphere': {
+        'troposphere': {'source': 'random', 'cache_dir': None,
+                        'values': {'pressure_hpa': 1013.25, 'temperature_c': 15.0, 'rel_humidity': 0.5},
+                        # ASSUMPTION: generic mid-latitude climatology spreads for the per-session draw
+                        'random': {'pressure_sigma_hpa': 8.0, 'temperature_mean_c': 15.0, 'temperature_sigma_c': 8.0,
+                                   'rh_min': 0.2, 'rh_max': 0.95}},
+        # ASSUMPTION: true/Klobuchar ratio log-normal, sigma 0.3 (Klobuchar corrects ~50 % rms)
+        'ionosphere': {'source': 'klobuchar_scaled', 'scale_mean': 1.0, 'scale_sigma': 0.3, 'ionex_file': None},
+        'session_seed': None,               # None: the global seed; change it per sequence for different weather
+        'geoid_undulation_m': 0.0,          # ellipsoidal -> orthometric height for the tropospheric models
+    },
     'time': {'leap_seconds': None},                                   # None: table in timeconv.py
     'elevation_mask_deg': 10.0,     # navigation mask (u-blox M8 default CFG-NAV5 minElev = 10 deg; receiver setting)
     'visibility': {
@@ -95,9 +110,13 @@ DEFAULTS = {
             'atmosphere_decorrelation_km': 50.0, 'orbit_decorrelation_km': 2000.0, 'base_noise_m': 0.3,
         },
         'atmosphere': {
-            'iono_residual_fraction': 0.5,   # ASSUMPTION: Klobuchar removes ~50 % rms of the delay (IS-GPS-200)
-            'tropo_residual_fraction': 0.1,  # ASSUMPTION: a model corrected receiver leaves ~10 %
-            'rel_humidity': 0.5,             # ASSUMPTION: standard atmosphere humidity
+            'model': 'physical',             # physical: residual = session truth - receiver model; fraction: legacy
+            'troposphere_model': 'standard', # Saastamoinen + standard atmosphere (ASSUMPTION: u-blox does not publish)
+            'rel_humidity': 0.5,             # humidity of the receiver's standard atmosphere
+            'ionosphere_model': 'klobuchar', # klobuchar (single frequency) | dual_frequency | none
+            'dual_frequency_residual_fraction': 0.02,   # ASSUMPTION: higher-order terms, inter-frequency biases
+            'iono_residual_fraction': 0.5,   # legacy model 'fraction' only
+            'tropo_residual_fraction': 0.1,  # legacy model 'fraction' only
         },
     },
 }
@@ -122,6 +141,16 @@ def load_config(path=None, overrides=None):
         if user.get('include'):                 # include: other.yaml (relative to this file), merged first
             inc = user.pop('include')
             cfg = load_config(inc if os.path.isabs(inc) else os.path.join(base, inc))
+        for sec, key in (('ephemeris', 'precise_cache_dir'), ('ephemeris', 'cache_dir')):
+            v = user.get(sec, {}).get(key)
+            if v and not os.path.isabs(v):
+                user[sec][key] = os.path.join(base, v)
+        tv = user.get('atmosphere', {}).get('troposphere', {}).get('cache_dir')
+        if tv and not os.path.isabs(tv):
+            user['atmosphere']['troposphere']['cache_dir'] = os.path.join(base, tv)
+        iv = user.get('atmosphere', {}).get('ionosphere', {}).get('ionex_file')
+        if iv and not os.path.isabs(iv):
+            user['atmosphere']['ionosphere']['ionex_file'] = os.path.join(base, iv)
         rin = user.get('ephemeris', {}).get('rinex')
         if rin:
             user['ephemeris']['rinex'] = [r if os.path.isabs(r) else os.path.join(base, r)

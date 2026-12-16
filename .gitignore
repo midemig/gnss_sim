@@ -7,3 +7,4 @@ install/
 log/
 /out/
 /data/work/
+data/precise/*.atx

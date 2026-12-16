@@ -81,16 +81,16 @@ def _street():
     return sc
 
 
-def _sim(**rc):
+def _sim(atmosphere=None, **rc):
     cfg = load_config(os.path.join(REPO, 'config', 'synthetic.yaml'),
-                      {'visibility': {'ray_backend': 'numpy'}, 'receiver': rc})
+                      {'visibility': {'ray_backend': 'numpy'}, 'receiver': rc, 'atmosphere': atmosphere or {}})
     return GnssSimulator(cfg, scene=_street())
 
 
 def test_open_sky_noise_free_solution_is_exact():
-    sim = _sim(thermal_noise=False, sisre_m=0.0, atmosphere={'iono_residual_fraction': 0.0,
-                                                               'tropo_residual_fraction': 0.0},
-               reflections={'enabled': False})
+    # truth = receiver model: standard troposphere, ionosphere exactly Klobuchar (session factor 1)
+    sim = _sim(thermal_noise=False, sisre_m=0.0, reflections={'enabled': False},
+               atmosphere={'troposphere': {'source': 'standard'}, 'ionosphere': {'scale_sigma': 0.0}})
     sim.scene = Scene().add(*quad([-60, -80, 0], [60, -80, 0], [60, 80, 0], [-60, 80, 0]), GROUND)
     from gnss_sim_core.raycast import NumpyBackend
     sim.backend = NumpyBackend(sim.scene)

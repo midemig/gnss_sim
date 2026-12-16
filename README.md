@@ -109,6 +109,14 @@ from *now*; `time_offset_s` shifts it explicitly (e.g. to reuse an old ephemeris
 `config/urjc.yaml` is the live configuration (automatic ephemerides). `python -m gnss_sim_tools.fetch_rinex DATE`
 pre-downloads a day.
 
+## Session atmosphere and true orbit/clock errors
+
+The signals cross the atmosphere of the session (`atmosphere.*`: real hourly weather from Open-Meteo, given
+values, or a per-session random draw; ionosphere = Klobuchar x a session factor or an IONEX map) and the receiver
+corrects with its own models (`receiver.atmosphere.*`): the residual is truth - model, so biases change between
+sequences with the weather. `ephemeris.truth: precise` uses the real broadcast orbit/clock error of each GPS
+satellite (IGS rapid SP3 + CLK + ANTEX of the date) instead of a random draw. See docs/report_phase5.md.
+
 ## Configuration
 
 `config/default.yaml` documents every key (values marked ASSUMPTION are not measured). Main ones:
