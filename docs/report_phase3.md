@@ -1,5 +1,10 @@
 # Informe fase 3: filtro de navegación del receptor (con parámetros supuestos)
 
+> **Actualización (2026-12-16):** con el perfil del receptor exacto (ZED-F9P bifrecuencia: residuo ionosférico
+> del 5 %), el filtro queda en 0,74 / 0,89 / 1,38 m (open / trees / facade) frente a 0,83 / 0,72 / 1,11 m reales.
+> Ver [`report_phase4.md`](report_phase4.md), §7, y `phase3_metrics.md`, regenerado. Las tablas de abajo son las
+> del perfil anterior.
+
 Fecha: 2026-12-15. Todo se regenera con `make validate` y la sensibilidad con `make sensitivity3`. Las métricas
 completas están en [`phase3_metrics.md`](phase3_metrics.md) y [`phase3_sensitivity.md`](phase3_sensitivity.md).
 

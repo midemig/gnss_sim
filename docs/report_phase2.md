@@ -1,5 +1,9 @@
 # Informe fase 2: reflexiones, NLOS, multipath, vegetación, receptor y solución
 
+> **Corrección (2026-12-16):** el receptor es un **ZED-F9P bifrecuencia (L1/L2)**, no "solo L1" como digo abajo:
+> el GSV trae los signal ID 1, 5 y 6 de GPS y 1 y 3 de GLONASS. El C/N0 se compara ahora solo en L1. Ver
+> [`report_phase4.md`](report_phase4.md), §5 y §7; las métricas de `phase1_metrics.md` están regeneradas.
+
 Fecha: 2026-12-15. Todo se regenera con `make validate`, y la sensibilidad con `make sensitivity2`. Las tablas
 completas están en [`phase2_metrics.md`](phase2_metrics.md) y [`phase2_sensitivity.md`](phase2_sensitivity.md).
 

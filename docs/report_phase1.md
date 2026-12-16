@@ -1,5 +1,9 @@
 # Informe fase 1: geometría de satélites, visibilidad y atmósfera
 
+> **Corrección (2026-12-16):** el receptor es un **ZED-F9P bifrecuencia (L1/L2)**, no "solo L1" como digo abajo:
+> el GSV trae los signal ID 1, 5 y 6 de GPS y 1 y 3 de GLONASS. El C/N0 se compara ahora solo en L1. Ver
+> [`report_phase4.md`](report_phase4.md), §5 y §7; las métricas de `phase1_metrics.md` están regeneradas.
+
 Fecha: 2026-12-15. Todo lo de este informe se regenera con `make validate`, en unos 80 s y en CPU. Las
 tablas completas están en [`phase1_metrics.md`](phase1_metrics.md) y la sensibilidad en
 [`phase1_sensitivity.md`](phase1_sensitivity.md).
