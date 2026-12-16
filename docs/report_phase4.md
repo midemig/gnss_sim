@@ -119,10 +119,18 @@ Lectura:
    y NAV-SAT** (`publish.rxm.raw`, `publish.nav.sat`).
 4. **Dos receptores** (uno con RTK y otro sin): se simulan con dos `ublox_emulator` (distintos `device_link` y
    espacios de nombres), uno con correcciones y otro sin.
-5. **Reloj:** el driver sella `/fix` con el tiempo GNSS del `NAV-PVT`. En simulación, el reloj (sim time de
-   Gazebo o real) debe ser UTC, con efemérides de esa fecha:
-   `python -m gnss_sim_tools.fetch_rinex AAAA-MM-DD`. `time_offset_s` solo sirve para reutilizar efemérides
-   antiguas en pruebas, y entonces los stamps salen con la fecha de las efemérides.
+5. **Reloj y efemerides (actualizado 2026-12-16).** Por defecto se usan **las efemerides de hoy, a la hora que
+   sea**:
+   - si la configuración no indica un RINEX, el simulador descarga y cachea (en `~/.cache/gnss_sim/rinex`) el
+     fichero broadcast del día simulado;
+   - para el día en curso usa el de BKG que se actualiza cada 15 min, y lo refresca cuando GLONASS se queda
+     antiguo; los coeficientes Klobuchar salen del último fichero IGS diario, porque el del día no los trae;
+   - si el reloj de ROS no es una fecha (Gazebo arranca en 0), la simulación corre en "ahora";
+   - `config/urjc.yaml` es la configuración en vivo (automática); `config/urjc_validation.yaml` fija las
+     efemerides del 13-nov para las validaciones.
+
+   Probado en vivo: con la hora real, el emulador descarga solo el fichero del día y la cadena NTRIP llega a RTK
+   fixed. El driver sella `/fix` con el tiempo GNSS del `NAV-PVT`.
 
 ## 5. Correcciones a fases anteriores por conocer el receptor exacto
 
@@ -159,7 +167,7 @@ Lectura:
 | Fase 1, C/N0 real − nominal en LOS (solo L1) | +0,8 ± 4,6 dB | +0,8 ± 4,6 dB | — |
 | Fase 1, Pearson nominal frente a real (LOS en cielo abierto) | 0,62 | 0,63 | — |
 | Fase 2 (WLS instantáneo), error mediano open / trees / facade | 1,72 / 1,79 / 2,48 m | 1,53 / 1,77 / 2,43 m | 0,83 / 0,72 / 1,11 m |
-| **Fase 3 (filtro), error mediano open / trees / facade** | 1,18 / 1,22 / 2,46 m | **0,74 / 0,89 / 1,38 m** | 0,83 / 0,72 / 1,11 m |
+| **Fase 3 (filtro), error mediano open / trees / facade** | 1,18 / 1,22 / 2,46 m | **0,74 / 0,89 / 1,38 m** (0,67 / 0,66 / 0,91 con otra realización del SISRE) | 0,83 / 0,72 / 1,11 m |
 | Fase 3, transición / interior | 2,84 / 15,9 m | 2,57 / 15,6 m | 3,98 / 23,4 m |
 | Fase 3, dentro de 1σ (covarianza del EKF) | 9 % | 15 % | 67 % |
 | Fase 2, Pearson del C/N0 simulado frente al real (L1) | 0,74 | 0,73 | — |
@@ -168,3 +176,7 @@ Lectura:
   filtro queda **al nivel del real en exterior** (cielo abierto: 0,74 frente a 0,83 m).
 - **Lo que no he podido cuadrar sigue siendo la covarianza que reporta el filtro:** demasiado optimista.
 - **El C/N0 apenas cambia** al usar solo L1, porque la señal más fuerte ya solía ser la de L1.
+- **Variabilidad de la semilla.** El error de efemérides (SISRE, σ = 0,6 m) es una muestra constante por satélite.
+  Al cambiar cómo se siembra (2026-12-16: por satélite, para el modo de efemerides automáticas), la mediana de la
+  fase 3 pasa a 0,67 / 0,66 / 0,91 m. La realización del SISRE mueve los resultados entre 0,1 y 0,5 m, así que
+  para comparar variantes hay que promediar varias semillas.

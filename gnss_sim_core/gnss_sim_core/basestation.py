@@ -31,19 +31,20 @@ class BaseStation:
     def observations(self, t_unix):
         sim = self.sim
         t_gps = float(unix_to_gps(t_unix))
+        sim.ensure_ephemeris(t_gps)
         sat, clk = sim.eph.at_reception(t_gps, self.ecef, list(sim.prns))
         ok = np.all(np.isfinite(sat), axis=1)
         u = sim.frame.directions(self.enu, sat[ok])
         az, el = az_el(u)
         lat, lon, h = sim.frame.enu2geodetic(self.enu)
         _, tow = gps_to_week_tow(t_gps)
-        alpha, beta = sim.klob
+        klob = sim.klob
         obs = {}
         for i, (prn, f) in enumerate(zip(sim.prns[ok], sim.freq[ok])):
             if el[i] < self.mask or prn[0] not in self.systems:
                 continue
             r = np.linalg.norm(sat[ok][i] - self.ecef)
-            iono = klobuchar(lat, lon, az[i], el[i], tow, alpha, beta, f)
+            iono = klobuchar(lat, lon, az[i], el[i], tow, klob[0], klob[1], f) if klob is not None else 0.0
             trop = tropo_slant(el[i], lat, h, day_of_year(t_gps))
             d = {}
             for band, fb in (('L1', f), ('L2', f * F_L2_RATIO)):

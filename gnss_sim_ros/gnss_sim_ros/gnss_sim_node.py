@@ -4,8 +4,9 @@ Input (parameter ``pose_source``):
   - 'tf': looks up ``antenna_frame`` in ``scene_frame`` at ``rate`` Hz (stamp: the TF's)
   - 'pose': subscribes to ``~/pose`` (geometry_msgs/PoseStamped in ``scene_frame``); the antenna is the pose's
     position plus ``antenna_offset`` rotated by its orientation
-Time: the message/TF stamp (sim time when use_sim_time) + ``time_offset_s`` (e.g. to replay at the recording's
-date) is taken as UTC and converted to GPS time with the leap second table.
+Time: the message/TF stamp (sim time when use_sim_time) is the UTC epoch; time_offset_s shifts it, and a clock
+that is not a date (Gazebo starts at 0) is mapped to now (simtime.py). Ephemerides of that date are downloaded
+automatically unless the configuration lists RINEX files.
 
 Output:
   ~/fix         sensor_msgs/NavSatFix: the simulated receiver's fix. With receiver.navigation_filter.enabled (default)
@@ -31,6 +32,8 @@ from gnss_sim_core.scene import Scene
 from gnss_sim_core.simulator import GnssSimulator
 from gnss_sim_core.receiver import PATH_NAMES
 from gnss_sim_core.visibility import STATE_NAMES
+
+from .simtime import SimClock
 
 
 def quat_rotate(q, v):
@@ -59,7 +62,7 @@ class GnssSimNode(Node):
         self.scene_frame = g('scene_frame')
         self.antenna_frame = g('antenna_frame')
         self.offset = np.array(g('antenna_offset'), float)
-        self.time_offset = float(g('time_offset_s'))
+        self.clock = SimClock(self, g('time_offset_s'))
         self.rf = ReceiverFilter(self.sim) if cfg['receiver']['navigation_filter']['enabled'] else None
         self.prev = None
         p('fix_frame', 'gps_link')
@@ -95,7 +98,7 @@ class GnssSimNode(Node):
         self.process(msg.header.stamp, rx)
 
     def process(self, stamp, rx):
-        t_unix = stamp.sec + stamp.nanosec * 1e-9 + self.time_offset
+        t_unix = self.clock.unix(stamp.sec + stamp.nanosec * 1e-9)
         if self.rf is not None:
             vel = np.zeros(3)
             if self.prev is not None and 0 < t_unix - self.prev[0] < 5.0:
@@ -164,7 +167,10 @@ def main(args=None):
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
-        node.destroy_node()
+        try:
+            node.destroy_node()
+        except Exception:  # noqa: BLE001  (context already shut down by the launch's SIGINT)
+            pass
         if rclpy.ok():
             rclpy.shutdown()
 

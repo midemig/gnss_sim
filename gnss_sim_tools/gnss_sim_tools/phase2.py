@@ -159,7 +159,7 @@ def path_confusion(st):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--config', default=os.path.join(REPO, 'config', 'urjc.yaml'))
+    ap.add_argument('--config', default=os.path.join(REPO, 'config', 'urjc_validation.yaml'))
     ap.add_argument('--scene', default=os.path.join(REPO, 'data', 'urjc', 'urjc_scene_v2.npz'))
     ap.add_argument('--out', default=os.path.join(REPO, 'out', 'phase2'))
     ap.add_argument('--seqs', nargs='+', default=list(urjc.SEQS))

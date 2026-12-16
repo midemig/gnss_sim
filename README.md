@@ -58,7 +58,6 @@ internet or radio, coverage from the scene) feed RTCM3 corrections to an RTK beh
 
 ```bash
 make driver_ws SUMMITXL=~/Easynav/src/summitXL          # builds the robot's GNSS stack on Rolling (once)
-python -m gnss_sim_tools.fetch_rinex today               # ephemerides for the simulated (UTC) date
 ros2 launch gnss_sim_ros rtk_sim.launch.py config:=$PWD/config/urjc.yaml scene:=$PWD/data/urjc/urjc_scene_v2.npz \
     corrections:=ntrip link:=internet use_sim_time:=true   # emulator + caster + ntrip_client + link + robot driver
 python -m gnss_sim_tools.rtk_scenarios                   # the same chain without ROS: tunnels, radio, base distance
@@ -102,10 +101,20 @@ Everything `make validate` needs is in `data/`: the broadcast ephemeris and IGS 
 GNSS data extracted from the bags (`make extract` regenerates it from the bags), the frame definitions and the
 scene built from the Gazebo world (`make scene` regenerates it).
 
+## Time and ephemerides
+
+The ROS nodes take the ROS clock as UTC. If it is not a date (Gazebo sim time starts at 0), the simulation runs
+from *now*; `time_offset_s` shifts it explicitly (e.g. to reuse an old ephemeris file). The validation tools use
+`config/urjc_validation.yaml`, which pins the ephemerides of the recordings' day (`data/rinex`) and runs offline;
+`config/urjc.yaml` is the live configuration (automatic ephemerides). `python -m gnss_sim_tools.fetch_rinex DATE`
+pre-downloads a day.
+
 ## Configuration
 
 `config/default.yaml` documents every key (values marked ASSUMPTION are not measured). Main ones:
-`origin` (ENU origin of the scene), `constellations`, `ephemeris.rinex`, `elevation_mask_deg` (navigation mask),
+`origin` (ENU origin of the scene), `constellations`, `ephemeris.rinex` (**default: none, i.e. the broadcast
+ephemerides of the simulated date, today when simulating live, downloaded from the IGS/BKG data centre and cached
+in `~/.cache/gnss_sim/rinex`; list files to use others**), `elevation_mask_deg` (navigation mask),
 `visibility.*` (backend, cache resolution), `receiver.cn0_nominal` (C/N0 vs elevation), `receiver.atmosphere`
 (residual fractions after the receiver's own corrections), `seed`.
 

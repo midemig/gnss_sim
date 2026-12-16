@@ -30,6 +30,12 @@
 3. **Secuencias:** se valida con gi1, gi2 y gb1. El modelo del edificio no es preciso y no hay alturas reales.
 4. **Repositorio:** privado, con todo dentro, incluido este fichero.
 
+## Decisiones (2026-12-16)
+
+- **Efemerides por defecto: las de hoy, a la hora que sea**, salvo que se especifiquen otras. Se descargan de
+  BKG y se cachean.
+- Las validaciones usan `config/urjc_validation.yaml` (con el RINEX del 13-nov).
+
 ## Hallazgos de la fase 4
 
 - Receptor: **ZED-F9P bifrecuencia** (L1/L2; GPS + GLONASS + QZSS + SBAS, según `rover.yaml`). En la fase 1 dije

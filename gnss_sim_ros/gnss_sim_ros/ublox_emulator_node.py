@@ -10,7 +10,9 @@ driver (KumarRobotics ublox_gps) and the robot's own launch file can be used unc
   driver configures (rate, dynamic model, elevation mask, constellations, DGNSS mode, output messages);
 - RTCM3 written by the driver (/rtcm from an NTRIP client or the correction link) feeds the RTK model;
 - the antenna pose comes from TF (scene_frame -> antenna_frame) or ~/pose (PoseStamped, + antenna_offset);
-  epochs follow the ROS clock (use_sim_time with Gazebo or bag replay) at the configured navigation rate.
+  epochs follow the ROS clock (use_sim_time with Gazebo or bag replay) at the configured navigation rate; a ROS
+  clock that is not a date (Gazebo starts at 0) is mapped to now (simtime.py), and the ephemerides of the simulated
+  date are downloaded automatically unless the configuration lists RINEX files.
 Debug outputs: ~/truth (antenna position), ~/state (RTK state, error, correction age, baseline) as
 diagnostic_msgs/DiagnosticArray.
 """
@@ -34,6 +36,7 @@ from gnss_sim_core.rtk import STATE_NAMES
 from gnss_sim_core.scene import Scene
 
 from .gnss_sim_node import quat_rotate
+from .simtime import SimClock
 
 
 class Transport:
@@ -128,7 +131,7 @@ class UbloxEmulatorNode(Node):
         self.emu = ZedF9pEmulator(cfg, scene=scene)
         self.scene_frame, self.antenna_frame = g('scene_frame'), g('antenna_frame')
         self.offset = np.array(g('antenna_offset'), float)
-        self.time_offset = float(g('time_offset_s'))
+        self.clock = SimClock(self, g('time_offset_s'))
         self.tr = TcpTransport(g('tcp_port')) if g('tcp_port') > 0 else PtyTransport(g('device_link'))
         self.pose = None
         self.prev = None
@@ -202,7 +205,7 @@ class UbloxEmulatorNode(Node):
         if self.prev is not None and 0 < t_epoch - self.prev[0] < 5:
             vel = (rx - self.prev[1]) / (t_epoch - self.prev[0])
         self.prev = (t_epoch, rx)
-        data, info = self.emu.epoch(t_epoch + self.time_offset, rx, vel, now)
+        data, info = self.emu.epoch(self.clock.unix(t_epoch), rx, vel, now)
         self.tr.write(data)
         stamp = self.get_clock().now().to_msg()
         pt = PointStamped()
@@ -227,7 +230,10 @@ class UbloxEmulatorNode(Node):
     def destroy_node(self):
         self.running = False
         self.tr.close()
-        super().destroy_node()
+        try:
+            super().destroy_node()
+        except Exception:  # noqa: BLE001  (context already shut down by the launch's SIGINT)
+            pass
 
 
 def main(args=None):
@@ -238,7 +244,10 @@ def main(args=None):
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
-        node.destroy_node()
+        try:
+            node.destroy_node()
+        except Exception:  # noqa: BLE001  (context already shut down by the launch's SIGINT)
+            pass
         if rclpy.ok():
             rclpy.shutdown()
 

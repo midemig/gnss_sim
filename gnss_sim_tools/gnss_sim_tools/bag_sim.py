@@ -84,7 +84,7 @@ def main(argv=None):
     ap.add_argument('bag')
     ap.add_argument('out')
     ap.add_argument('--gt', required=True)
-    ap.add_argument('--config', default=os.path.join(urjc.REPO, 'config', 'urjc.yaml'))
+    ap.add_argument('--config', default=os.path.join(urjc.REPO, 'config', 'urjc_validation.yaml'))
     ap.add_argument('--scene', default=os.path.join(urjc.DATA, 'urjc_scene_v2.npz'))
     ap.add_argument('--lever', nargs=3, type=float)
     ap.add_argument('--t0', type=float, default=0.0)

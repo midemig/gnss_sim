@@ -181,7 +181,10 @@ def main(args=None):
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
-        node.destroy_node()
+        try:
+            node.destroy_node()
+        except Exception:  # noqa: BLE001  (context already shut down by the launch's SIGINT)
+            pass
         if rclpy.ok():
             rclpy.shutdown()
 

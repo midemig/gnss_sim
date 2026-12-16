@@ -9,7 +9,8 @@ DEFAULTS = {
     'seed': 0,
     'origin': {'lat': 40.283644, 'lon': -3.821479, 'h': 729.5},     # ENU origin of the scene (WGS-84)
     'constellations': ['G', 'R', 'E'],
-    'ephemeris': {'rinex': [], 'max_age_s': {}},
+    # rinex: [] or 'auto' -> the broadcast file of the simulated date, downloaded from BKG and cached (ephemeris_provider)
+    'ephemeris': {'rinex': [], 'max_age_s': {}, 'cache_dir': None, 'refresh_s': 300.0},
     'time': {'leap_seconds': None},                                   # None: table in timeconv.py
     'elevation_mask_deg': 10.0,     # navigation mask (u-blox M8 default CFG-NAV5 minElev = 10 deg; receiver setting)
     'visibility': {
@@ -118,6 +119,9 @@ def load_config(path=None, overrides=None):
         with open(path) as fh:
             user = yaml.safe_load(fh) or {}
         base = os.path.dirname(os.path.abspath(path))
+        if user.get('include'):                 # include: other.yaml (relative to this file), merged first
+            inc = user.pop('include')
+            cfg = load_config(inc if os.path.isabs(inc) else os.path.join(base, inc))
         rin = user.get('ephemeris', {}).get('rinex')
         if rin:
             user['ephemeris']['rinex'] = [r if os.path.isabs(r) else os.path.join(base, r)

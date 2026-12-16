@@ -20,6 +20,8 @@ from gnss_sim_core.basestation import BaseStation
 from gnss_sim_core.config import load_config
 from gnss_sim_core.simulator import GnssSimulator
 
+from .simtime import SimClock
+
 
 class Caster:
     def __init__(self, port, mountpoint, logger):
@@ -115,8 +117,8 @@ class NtripCasterNode(Node):
                                 g('constellations'), g('code_sigma_m'), g('phase_sigma_m'), g('position_error_m'),
                                 g('elevation_mask_deg'), cfg['seed'])
         self.rng = np.random.default_rng([int(cfg['seed']), 6])
-        self.par = {k: g(k) for k in ('rate_hz', 'station_position_every_s', 'drop_probability', 'latency_s',
-                                      'time_offset_s')}
+        self.par = {k: g(k) for k in ('rate_hz', 'station_position_every_s', 'drop_probability', 'latency_s')}
+        self.clock = SimClock(self, g('time_offset_s'))
         self.caster = Caster(g('port'), g('mountpoint'), self.get_logger())
         from rtcm_msgs.msg import Message
         self.Msg = Message
@@ -152,7 +154,7 @@ class NtripCasterNode(Node):
         station = t - self.last_1005 >= self.par['station_position_every_s']
         if station:
             self.last_1005 = t
-        frames = self.base.frames(t + self.par['time_offset_s'], with_station=station)
+        frames = self.base.frames(self.clock.unix(t), with_station=station)
         if self.par['latency_s'] > 0:
             self.delayed.put((now + self.par['latency_s'], frames))
         else:
@@ -186,7 +188,10 @@ def main(args=None):
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
-        node.destroy_node()
+        try:
+            node.destroy_node()
+        except Exception:  # noqa: BLE001  (context already shut down by the launch's SIGINT)
+            pass
         if rclpy.ok():
             rclpy.shutdown()
 

@@ -53,13 +53,15 @@ class GnssSimulator:
         self.cfg = cfg if isinstance(cfg, dict) else load_config(cfg)
         c = self.cfg
         self.frame = LocalFrame(c['origin']['lat'], c['origin']['lon'], c['origin']['h'])
-        self.nav = nav if nav is not None else NavData.from_files(c['ephemeris']['rinex'])
-        self.eph = Ephemerides(self.nav, systems=c['constellations'], max_age=c['ephemeris'].get('max_age_s'))
-        self.prns = np.array(self.eph.satellites)
-        self.systems = np.array([p[0] for p in self.prns])
-        glo = self.nav.glonass_channels()
-        self.freq = np.array([carrier_frequency(p[0], glo.get(p, 0)) for p in self.prns])
-        self.klob = self.nav.klobuchar()
+        rin = c['ephemeris'].get('rinex')
+        self.auto_eph = None
+        if nav is None and (not rin or rin == 'auto'):
+            # default: the broadcast ephemerides of the simulated date, downloaded on the first epoch
+            from .ephemeris_provider import AutoEphemeris
+            self.auto_eph = AutoEphemeris(c['ephemeris'].get('cache_dir'), c['ephemeris'].get('refresh_s', 300.0))
+            self._set_nav(NavData())
+        else:
+            self._set_nav(nav if nav is not None else NavData.from_files(rin))
         self.scene = scene
         if backend is None and scene is not None and len(scene):
             backend = make_backend(scene, c['visibility']['ray_backend'])
@@ -72,10 +74,32 @@ class GnssSimulator:
         self.leap = c['time']['leap_seconds']
         self._sky_t = None
 
+    def _set_nav(self, nav):
+        c = self.cfg
+        self.nav = nav
+        self.eph = Ephemerides(nav, systems=c['constellations'], max_age=c['ephemeris'].get('max_age_s'))
+        self.prns = np.array(self.eph.satellites, dtype='U3')
+        self.systems = np.array([p[0] for p in self.prns], dtype='U1')
+        glo = nav.glonass_channels()
+        self.freq = np.array([carrier_frequency(p[0], glo.get(p, 0)) for p in self.prns], dtype=float)
+        self.klob = nav.klobuchar()
+        self._sky_t = None
+
+    def ensure_ephemeris(self, t_gps):
+        """automatic mode: load / refresh the broadcast ephemerides covering t_gps."""
+        if self.auto_eph is None:
+            return
+        glo = [r['toe_gps'] for p, rs in self.nav.records.items() if p[0] == 'R' for r in rs]
+        nav, _ = self.auto_eph.load(t_gps, max(glo) if glo else None)
+        if nav is not None:
+            self._set_nav(nav)
+
     # ------------------------------------------------------------------ geometry
     def sky(self, t_gps):
         """satellite ECEF positions (S, 3) and clocks at reception time t_gps, light time from the frame origin.
         Memoised for the last epoch (grid maps evaluate one epoch at many positions)."""
+        if self.auto_eph is not None and self._sky_t != t_gps:
+            self.ensure_ephemeris(t_gps)
         if self._sky_t != t_gps:
             self._sky = self.eph.at_reception(t_gps, self.frame.origin_ecef, list(self.prns))
             self._sky_t = t_gps
@@ -204,7 +228,8 @@ def _measure(self, t_unix, rx_enu, ground_z=None, x0_enu=None):
         self._planes = extract_planes(self.scene, min_area=rr['min_plane_area_m2']) \
             if (self.scene is not None and len(self.scene) and rr['enabled']) else None
         rng = np.random.default_rng(c['seed'])
-        self._sisre = {p: rng.normal(0, rc['sisre_m']) for p in self.prns}
+        self._sisre = {}                    # per satellite, drawn on first use (prns can change in automatic mode)
+        self._sisre_rng = rng
     ep = self.epoch(t_unix, rx_enu)
     rx = ep.rx_enu
     n = len(ep.prn)
@@ -279,6 +304,10 @@ def _measure(self, t_unix, rx_enu, ground_z=None, x0_enu=None):
         else:
             path[i] = 3                                   # direct through walls/roofs
     atm = ep.iono_residual_m + ep.tropo_residual_m
+    for p in ep.prn:
+        if p not in self._sisre:
+            self._sisre[p] = np.random.default_rng([int(c['seed']), sum(ord(ch) * 131 ** k for k, ch in
+                                                                       enumerate(p))]).normal(0, rc['sisre_m'])
     sis = np.array([self._sisre[p] for p in ep.prn])
     used = tracked & (ep.el >= c['elevation_mask_deg']) & (np.nan_to_num(out['cn0']) >= rc['navigation_threshold_dbhz'])
     rx_ecef = self.frame.enu2ecef(rx)
