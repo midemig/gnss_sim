@@ -103,5 +103,8 @@ El nodo ROS necesita el core y las dependencias de pip en el PYTHONPATH (ver REA
 
 - El receptor no graba RXM-RAWX ni NAV-SAT. Para próximas grabaciones conviene activarlos (pseudorangos y
   flags por satélite).
-- El mundo `urjc_campus_scan` y sus modelos del edificio 3 **no están subidos** en `urjc_campus_world`.
-  `data/urjc/urjc_scene.npz` es la copia que hace reproducible esta validación.
+- El mundo `urjc_campus_scan` y su generador están en el fork público `midemig/urjc_campus_world`, rama
+  `building-3-scan`. Los gemelos de ruta y el launch del Summit están en `midemig/inout_sim`, rama
+  `campus-scan-world`. `data/urjc/urjc_scene.npz` sigue siendo la copia que hace reproducible la validación sin
+  esos repos.
+- Repositorio de este proyecto: `https://github.com/midemig/gnss_sim` (privado).
