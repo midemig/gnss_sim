@@ -11,8 +11,15 @@
 - [x] Fase 3 (con parámetros supuestos, a la espera del modelo de receptor, el firmware y el YAML del driver):
       filtro de navegación (suavizado de código, Doppler, EKF, gate, reinicio). Informe en
       [`report_phase3.md`](report_phase3.md).
-- [ ] Pendiente: datos del receptor y del driver → sustituir los supuestos de `receiver.navigation_filter`;
-      ventanas en las fachadas; difracción; modelo de hAcc.
+- [x] Fase 4: emulador del ZED-F9P-04B-01 (simpleRTK2B) con el driver real y el launch del robot (summitXL),
+      estación base y caster NTRIP, `ntrip_client` del robot, enlaces de corrección (internet y radio) y RTK de
+      nivel A. Informe en [`report_phase4.md`](report_phase4.md).
+- [ ] Pendiente:
+  - grabación con RTK (o con dos receptores) para calibrar `receiver.rtk` y validar;
+  - firmware y YAML exactos para los supuestos de `navigation_filter`;
+  - ventanas en las fachadas;
+  - difracción;
+  - modelo de hAcc.
 
 ## Decisiones tomadas (con el usuario)
 
@@ -22,6 +29,16 @@
 2. **Altura de la antena:** suelo del modelo bajo la antena más 0,383 m (palanca de `/tf_static`).
 3. **Secuencias:** se valida con gi1, gi2 y gb1. El modelo del edificio no es preciso y no hay alturas reales.
 4. **Repositorio:** privado, con todo dentro, incluido este fichero.
+
+## Hallazgos de la fase 4
+
+- Receptor: **ZED-F9P bifrecuencia** (L1/L2; GPS + GLONASS + QZSS + SBAS, según `rover.yaml`). En la fase 1 dije
+  "solo L1" y era incorrecto.
+- El driver del robot (v2.3.0) configura el emulador sin errores. Las constelaciones que pide coinciden con las
+  de los bags.
+- **Tal como está el robot, las correcciones NTRIP no llegarían al receptor:** el cliente publica
+  `/ntrip_client/rtcm` con `mavros_msgs` y el driver escucha `/rtcm` con `rtcm_msgs`. Hay que remapear y fijar
+  `rtcm_message_package`.
 
 ## Hallazgos de la fase 2
 
@@ -57,6 +74,9 @@ make sensitivity       # requiere ~/inout_ws/src/urjc_campus_world (variantes de
 make extract           # regenerar data/urjc/*_gnss.npz desde ~/bagfiles (los bags no están en el repo)
 make scene             # regenerar data/urjc/urjc_scene.npz desde el mundo Gazebo
 make ros               # colcon build del paquete ROS 2 (Rolling) en ~/gnss_sim_ws
+make driver_ws         # driver ublox + ntrip_client + robot_bringup del summitXL en Rolling (third_party/setup_driver_ws.sh)
+make rtk               # escenarios RTK y enlaces sin ROS (~25 min)
+ros2 launch gnss_sim_ros rtk_sim.launch.py config:=... scene:=...   # cadena completa con el driver real
 ```
 
 El nodo ROS necesita el core y las dependencias de pip en el PYTHONPATH (ver README).

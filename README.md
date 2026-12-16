@@ -6,8 +6,11 @@ specular reflections (NLOS bias and code multipath through a numerical early-min
 pattern, Fresnel coefficients (ITU-R P.2040) and penetration/foliage losses; atmospheric residuals; and the receiver's
 weighted least squares fix with the covariance it would report, next to the true error.
 
-Status: **phase 1 and phase 2 done**, validated against real u-blox recordings (indoor/outdoor robot).
-Reports (Spanish): [`docs/report_phase1.md`](docs/report_phase1.md), [`docs/report_phase2.md`](docs/report_phase2.md);
+Status: **phases 1-4 done**: geometry and visibility, signal and receiver physics, receiver navigation filter,
+ZED-F9P emulation with the real driver + NTRIP + correction links + RTK (behaviour model); validated against real
+u-blox ZED-F9P recordings of an indoor/outdoor robot (RTK not yet: no recording with corrections).
+Reports (Spanish): [`docs/report_phase1.md`](docs/report_phase1.md), [`docs/report_phase2.md`](docs/report_phase2.md),
+[`docs/report_phase3.md`](docs/report_phase3.md), [`docs/report_phase4.md`](docs/report_phase4.md);
 calibratable parameters: [`docs/parameters.md`](docs/parameters.md); status: [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Layout
@@ -45,6 +48,21 @@ It publishes `~/fix` (`sensor_msgs/NavSatFix`: the simulated WLS solution with t
 report, `receiver.covariance: residuals | uere | honest`), `~/satellites` (`diagnostic_msgs/DiagnosticArray`: per
 satellite azimuth, elevation, visibility, path type LOS / LOS+multipath / NLOS / penetrated / lost, C/N0, code error,
 used; plus a summary with DOPs and the true error) and `~/truth` (antenna position, scene frame).
+
+### The simulated receiver behind the robot's real driver (ZED-F9P emulation, NTRIP, correction links, RTK)
+
+`ublox_emulator` presents the simulator as a u-blox ZED-F9P on a pseudo serial port, so the robot's own driver and
+launch (KumarRobotics `ublox_gps`, `robot_bringup ardusimple.launch.py`) run unchanged and configure it; a simulated
+base station + NTRIP caster (`ntrip_caster`), the robot's `ntrip_client` and a link model (`correction_link`:
+internet or radio, coverage from the scene) feed RTCM3 corrections to an RTK behaviour model:
+
+```bash
+make driver_ws SUMMITXL=~/Easynav/src/summitXL          # builds the robot's GNSS stack on Rolling (once)
+python -m gnss_sim_tools.fetch_rinex today               # ephemerides for the simulated (UTC) date
+ros2 launch gnss_sim_ros rtk_sim.launch.py config:=$PWD/config/urjc.yaml scene:=$PWD/data/urjc/urjc_scene_v2.npz \
+    corrections:=ntrip link:=internet use_sim_time:=true   # emulator + caster + ntrip_client + link + robot driver
+python -m gnss_sim_tools.rtk_scenarios                   # the same chain without ROS: tunnels, radio, base distance
+```
 
 Offline, a bag can be re-written with the simulated GNSS added or replacing the recorded fix:
 

@@ -4,7 +4,7 @@ export PYTHONPATH := $(CURDIR)/gnss_sim_core:$(CURDIR)/gnss_sim_tools:$(PYTHONPA
 URJC_WORLD ?= $(HOME)/inout_ws/src/urjc_campus_world
 BAGS ?= $(HOME)/bagfiles
 
-.PHONY: all test synthetic validate phase1 phase2 phase3 sensitivity sensitivity2 sensitivity3 render scene scene_v2 extract ros clean
+.PHONY: all test synthetic validate phase1 phase2 phase3 rtk driver_ws sensitivity sensitivity2 sensitivity3 render scene scene_v2 extract ros clean
 
 all: test validate
 
@@ -23,6 +23,17 @@ phase2:
 
 phase3:
 	$(PYTHON) -m gnss_sim_tools.phase3 --out out/phase3
+
+# RTK / correction-link scenarios (emulator + base + link without ROS)
+rtk:
+	$(PYTHON) -m gnss_sim_tools.rtk_scenarios --out out/rtk
+	cp out/rtk/figures/*.png docs/figures/
+	cp out/rtk/metrics.md docs/phase4_rtk_metrics.md
+
+# the robot's GNSS stack (summitXL: ublox driver, ntrip_client, robot_bringup) built next to gnss_sim_ros
+SUMMITXL ?= $(HOME)/Easynav/src/summitXL
+driver_ws:
+	third_party/setup_driver_ws.sh $(SUMMITXL)
 
 render:
 	$(PYTHON) -m gnss_sim_tools.render "data/urjc/urjc_scene.npz:v1 - mundo Gazebo" \

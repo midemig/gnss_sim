@@ -109,11 +109,12 @@ class ReceiverFilter:
         return True
 
     # ------------------------------------------------------------------ one epoch
-    def step(self, t_unix, rx_enu, vel_enu=(0.0, 0.0, 0.0), ground_z=None):
+    def step(self, t_unix, rx_enu, vel_enu=(0.0, 0.0, 0.0), ground_z=None, corrections=None, measurement=None):
         """simulate the raw measurement at the true position/velocity and run the receiver filter on it.
+        corrections (DGNSS): dict(atm_scale, sisre_scale, extra_sigma_m) applied to the common errors.
         -> (Measurement, FilterOutput)"""
         sim = self.sim
-        m = sim.measure(t_unix, rx_enu, ground_z=ground_z)
+        m = measurement if measurement is not None else sim.measure(t_unix, rx_enu, ground_z=ground_z)
         ep = m.epoch
         rx_true = np.asarray(rx_enu, float)
         sat, _ = sim.sky(ep.t_gps)
@@ -140,7 +141,13 @@ class ReceiverFilter:
             code_s[i] = es
             var_factor[i] = max(1.0 / n, sp['variance_floor']) if sp['enabled'] else 1.0
         rx_ecef = sim.frame.enu2ecef(rx_true)
-        rho = np.linalg.norm(sat - rx_ecef, axis=1) + code_s + m.atmosphere_m + m.sisre_m
+        if corrections:
+            crng = np.random.default_rng([int(sim.cfg['seed']), int(round(ep.t_gps * 1000)) % (2 ** 32), 11])
+            common = m.atmosphere_m * corrections['atm_scale'] + m.sisre_m * corrections['sisre_scale'] + \
+                crng.normal(0, corrections['extra_sigma_m'], len(code_s))
+        else:
+            common = m.atmosphere_m + m.sisre_m
+        rho = np.linalg.norm(sat - rx_ecef, axis=1) + code_s + common
         # ---- Doppler
         dp = self.p['doppler']
         v_rx = sim.frame.R.T @ np.asarray(vel_enu, float)

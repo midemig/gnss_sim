@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>asio</name>
+  <version>1.30.2</version>
+  <description>Standalone asio headers (local vendor: no libasio-dev on this machine)</description>
+  <maintainer email="miguelangel.demiguel@urjc.es">Miguel Ángel de Miguel</maintainer>
+  <license>BSL-1.0</license>
+  <buildtool_depend>cmake</buildtool_depend>
+  <export><build_type>cmake</build_type></export>
+</package>

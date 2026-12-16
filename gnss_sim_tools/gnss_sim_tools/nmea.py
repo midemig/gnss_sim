@@ -1,4 +1,5 @@
-"""NMEA 0183 (4.10/4.11, u-blox) parsing into per-epoch satellite tables.
+"""NMEA 0183 (4.10/4.11, u-blox) parsing into per-epoch satellite tables. The URJC receiver is a dual-band ZED-F9P:
+GSV comes per signal (GPS 1 L1 C/A, 5/6 L2 CM/CL; GLONASS 1 L1, 3 L2); the tables keep the L1 C/N0.
 
 GSV: satellites in view with elevation, azimuth and C/N0 (empty SNR: in view per almanac but not tracked).
 GSA: satellites used in the navigation solution (system id field of NMEA 4.10).
@@ -12,6 +13,8 @@ import numpy as np
 
 _TALKER_SYS = {'GP': 'G', 'GL': 'R', 'GA': 'E', 'GB': 'C', 'BD': 'C', 'GQ': 'J'}
 _GSA_SYS = {1: 'G', 2: 'R', 3: 'E', 4: 'C', 5: 'J'}
+# NMEA 4.11 signal ids of the L1 band per system (GPS/QZSS L1 C/A 1, GLONASS L1 OF 1, Galileo E1 7, BeiDou B1I 1)
+L1_SIGNAL = {'G': ('1',), 'J': ('1',), 'R': ('1',), 'E': ('7',), 'C': ('1',)}
 
 
 def checksum_ok(s):
@@ -51,7 +54,8 @@ class Epoch:
     def __init__(self, recv):
         self.recv = recv
         self.utc = math.nan
-        self.sats = {}          # prn -> [el, az, cn0]
+        self.sats = {}          # prn -> [el, az, L1 C/N0]
+        self.signals = {}       # prn -> {signal id: C/N0} (all bands, e.g. GPS '1' L1 C/A, '6' L2 CL, GLONASS '3' L2)
         self.used = set()
         self.dops = (math.nan, math.nan, math.nan)
         self.gga_quality = -1
@@ -84,6 +88,8 @@ def parse_epochs(recv_times, sentences):
             sys = _TALKER_SYS.get(talker)
             n_fields = len(f) - 4
             blocks = n_fields // 4
+            sig = f[-1] if (len(f) - 4) % 4 == 1 else ''          # NMEA 4.10+: trailing signal id
+            l1 = sig in L1_SIGNAL.get(sys, ('1',))
             for b in range(blocks):
                 k = 4 + 4 * b
                 if k + 3 >= len(f) or not f[k]:
@@ -92,10 +98,13 @@ def parse_epochs(recv_times, sentences):
                 if prn is None:
                     continue
                 el, az, snr = _num(f[k + 1]), _num(f[k + 2]), _num(f[k + 3])
+                cur.signals.setdefault(prn, {})[sig] = snr
                 prev = cur.sats.get(prn)
-                # several signals of one satellite (NMEA 4.10 signal id): keep the strongest
-                if prev is None or (np.isfinite(snr) and not (snr <= prev[2])):
-                    cur.sats[prn] = [el, az, snr]
+                # C/N0 of the L1 signal (L1 C/A, G1, E1): the band the simulator models; other signals only fill in
+                # elevation/azimuth of satellites not reported on L1
+                if l1 or sig == '' or prev is None:
+                    if prev is None or l1 or (sig == '' and not np.isfinite(prev[2])):
+                        cur.sats[prn] = [el, az, snr if (l1 or sig == '') else math.nan]
         elif kind == 'GSA':
             sysid = int(f[18]) if len(f) > 18 and f[18].isdigit() else None
             sys = _GSA_SYS.get(sysid, 'G')

@@ -38,3 +38,18 @@ fase 1 con `make sensitivity` ([`phase1_sensitivity.md`](phase1_sensitivity.md))
 | Arranque y reinicio | `init_min_svs`, `init_max_hsigma_m`, `reset_after_bad_epochs` | 5 / 10 m / 3 | SUPUESTO | Causa la cola de arranque de gi1 |
 | Covarianza reportada | `navigation_filter.reported_covariance` | filter | Modelo de hAcc de u-blox desconocido | Muy alta en NEES (90 / 23 / 18) |
 | Máscara de validez | `navigation_filter.pacc_mask_m` | 100 m | u-blox pAcc mask (supuesto) | — |
+| **RTK, modelo de comportamiento (fase 4): supuestos salvo donde se indica** | `receiver.rtk.*` | ver `config/default.yaml` | Se calibrarán con la grabación RTK | [`report_phase4.md`](report_phase4.md) |
+| Edad máxima de las correcciones | `rtk.max_correction_age_s` | 60 s | u-blox CFG-NAVSPG-CONSTR_DGNSSTO (valor por defecto) | Define cuándo se cae a SPP en un corte |
+| Mantener fixed / float sin correcciones | `rtk.fixed_hold_s`, `float_max_age_s` | 10 s / 30 s | SUPUESTO | Comportamiento en túneles |
+| Tiempo hasta float / fixed y su dependencia de la distancia | `time_to_float_s`, `time_to_fix_s`, `fix_time_baseline_km` | 2 s / 10 s / 10 km | SUPUESTO (u-blox anuncia convergencia de segundos) | Primer fix: 13 s a 1 km, 47 s a 35 km |
+| Distancia máxima para fijar | `max_fix_baseline_km` | 35 km | SUPUESTO | Sin fix a 50 km |
+| Error en fixed | `sigma_fixed_m`, `ppm_fixed`, `vertical_factor` | 0,01 m + 1 ppm, ×1,5 | Datasheet del ZED-F9P | — |
+| Error en float | `sigma_float_start_m`, `sigma_float_floor_m`, `ppm_float`, `float_convergence_s` | 1,0 / 0,3 m, 5 ppm, 60 s | SUPUESTO | — |
+| Satélites mínimos (portadora limpia común con la base) | `min_sats_float`, `min_sats_fix` | 5 / 6 | SUPUESTO | — |
+| Fijado erróneo con NLOS | `p_wrong_fix_per_nlos`, `wrong_fix_offset_m` | 0,1 / 0,25 m | SUPUESTO | Domina el error en fixed de gi1 (25 cm) |
+| Decorrelación DGNSS con la distancia | `atmosphere_decorrelation_km`, `orbit_decorrelation_km`, `base_noise_m` | 50 / 2000 km / 0,3 m | SUPUESTO | — |
+| Calidad de la base (caster) | `code_sigma_m`, `phase_sigma_m`, `position_error_m`, `rate_hz`, `latency_s`, `drop_probability` | 0,3 m, 3 mm, 0, 1 Hz, 0, 0 | Parámetros del escenario | El error de posición se traslada entero a la solución |
+| Enlace por internet | `latency_mean_s`, `latency_jitter_s`, `loss_probability`, `outage_polygons`, `indoor_outage`, `outage_windows` | 0,3 s, 0,1 s, 1 %, —, sí, — | Parámetros del escenario | — |
+| Enlace por radio | `freq_mhz`, `tx_power_dbm`, `tx_gain_dbi`, `rx_gain_dbi`, `path_loss_exponent`, `sensitivity_dbm`, `shadowing_db`, `base_antenna_height_m` | 868 MHz, 27 dBm, 2 / 2 dBi, 2,7, −110 dBm, 4 dB, 2 m | Parámetros del módem | Ver los escenarios de radio |
+| L2 en el GSV del emulador | `l2_cn0_offset_db` (perfil del emulador) | −4 dB | SUPUESTO | Solo afecta a lo que se ve en el NMEA |
+| Residuo ionosférico (ZED-F9P bifrecuencia) | `receiver.atmosphere.iono_residual_fraction` en `config/urjc.yaml` | 0,05 | SUPUESTO: la bifrecuencia elimina el primer orden | Ver la sección 7 de `report_phase4.md` |

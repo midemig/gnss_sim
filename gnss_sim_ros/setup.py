@@ -20,5 +20,8 @@ setup(
     maintainer_email='miguelangel.demiguel@urjc.es',
     description='ROS 2 front-end of the geometric GNSS simulator',
     license='Apache-2.0',
-    entry_points={'console_scripts': ['gnss_sim_node = gnss_sim_ros.gnss_sim_node:main']},
+    entry_points={'console_scripts': ['gnss_sim_node = gnss_sim_ros.gnss_sim_node:main',
+                                  'ublox_emulator = gnss_sim_ros.ublox_emulator_node:main',
+                                  'ntrip_caster = gnss_sim_ros.ntrip_caster_node:main',
+                                  'correction_link = gnss_sim_ros.correction_link_node:main']},
 )

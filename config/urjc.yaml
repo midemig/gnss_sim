@@ -2,7 +2,12 @@
 # urjc_campus_scan.world (ENU at its spherical_coordinates). origin.h: ellipsoidal height of the world's z = 0,
 # estimated by gnss_sim_tools.phase1 (open-sky GNSS heights minus the model ground under the antenna).
 origin: {lat: 40.283644, lon: -3.821479, h: 730.25}
-constellations: [G, R]      # what the receiver tracks (GSV: GP + GL, no Galileo/BeiDou)
+constellations: [G, R]      # what the receiver tracks (GSV: GP + GL, no Galileo/BeiDou: the robot's rover.yaml)
+# Receiver: u-blox ZED-F9P-04B-01 (ArduSimple simpleRTK2B), dual band L1/L2 (GSV signal ids 1, 5, 6 / 1, 3),
+# configured by the KumarRobotics ublox driver with summitXL robot_bringup/config/sensors/gps/rover.yaml
+receiver:
+  atmosphere:
+    iono_residual_fraction: 0.05   # ASSUMPTION: dual-frequency receiver removes the first-order ionosphere
 ephemeris:
   rinex: [../data/rinex/BRDC00IGS_R_20263170000_01D_MN.rnx.gz]
 elevation_mask_deg: 10.0

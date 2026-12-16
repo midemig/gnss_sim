@@ -80,6 +80,19 @@ DEFAULTS = {
             'reset_after_bad_epochs': 3,
             'init_velocity_sigma_mps': 2.0,
         },
+        # ---- RTK / DGNSS behaviour model (rtk.py): ALL ASSUMPTIONS except where a source is given
+        'rtk': {
+            'max_correction_age_s': 60.0,     # u-blox F9 CFG-NAVSPG-CONSTR_DGNSSTO default
+            'fixed_hold_s': 10.0, 'float_max_age_s': 30.0,
+            'min_sats_float': 5, 'min_sats_fix': 6,
+            'time_to_float_s': 2.0, 'time_to_fix_s': 10.0, 'fix_time_baseline_km': 10.0, 'max_fix_baseline_km': 35.0,
+            'sigma_fixed_m': 0.01, 'ppm_fixed': 1.0, 'vertical_factor': 1.5,   # ZED-F9P datasheet: 0.01 m + 1 ppm
+            'sigma_float_start_m': 1.0, 'sigma_float_floor_m': 0.3, 'ppm_float': 5.0, 'float_convergence_s': 60.0,
+            'tau_fixed_s': 60.0, 'tau_float_s': 20.0,
+            'slip_fraction': 0.5, 'p_wrong_fix_per_nlos': 0.1, 'wrong_fix_offset_m': 0.25,
+            'carrier_clean_paths': [0, 1],    # path types whose carrier counts as clean (LOS, LOS+multipath)
+            'atmosphere_decorrelation_km': 50.0, 'orbit_decorrelation_km': 2000.0, 'base_noise_m': 0.3,
+        },
         'atmosphere': {
             'iono_residual_fraction': 0.5,   # ASSUMPTION: Klobuchar removes ~50 % rms of the delay (IS-GPS-200)
             'tropo_residual_fraction': 0.1,  # ASSUMPTION: a model corrected receiver leaves ~10 %
