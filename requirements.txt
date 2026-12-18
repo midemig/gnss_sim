@@ -9,4 +9,5 @@ rosbags
 mcap
 zstandard
 pytest
+flask         # only for the web configurator (gnss_sim_tools.webconfig)
 gnss-lib-py   # only for a cross-check test (skipped when missing)

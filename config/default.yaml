@@ -6,6 +6,7 @@ constellations: [G, R, E]
 ephemeris:
   rinex: []                 # broadcast navigation files (RINEX 3/4, .gz ok)
   max_age_s: {}             # per system override of the ephemeris validity, e.g. {R: 1800}
+  extrapolate_future: true  # epochs later than now: the latest orbits repeated by ground track periods (~1 deg)
 time:
   leap_seconds: null        # GPS-UTC; null: table in gnss_sim_core/timeconv.py
 elevation_mask_deg: 10.0    # navigation mask (receiver setting; u-blox M8 default 10 deg)
@@ -30,3 +31,49 @@ receiver:
     iono_residual_fraction: 0.5    # ASSUMPTION: Klobuchar corrects ~50 % rms
     tropo_residual_fraction: 0.1   # ASSUMPTION
     rel_humidity: 0.5              # ASSUMPTION
+# ---- the simulated session and the RTK corrections (written by the web configurator, python -m gnss_sim_tools.webconfig;
+# the ROS nodes take corrections.* as the defaults of their parameters)
+session:
+  start_utc: null           # 'YYYY-MM-DDTHH:MM:SSZ'; null: now / the ROS clock (gnss_sim_ros/simtime.py)
+  duration_s: 600.0         # informative: previews and the check without ROS
+  scene: null               # the scene npz the session was prepared for (the nodes still take scene:=)
+  rover_xy: null            # the point of the previews [x, y] (scene frame)
+  rover_antenna_height_m: 1.0
+atmosphere:
+  troposphere:
+    on_error: raise         # open_meteo without data for the date: raise | random | standard
+corrections:
+  source: 'off'             # off | ntrip | radio   (rtk_sim.launch.py corrections:=)
+  link: internet            # internet | radio | none  (rtk_sim.launch.py link:=)
+  base:
+    placement: custom       # ign_station | cercana3 | custom | world: how lat/lon/h were chosen (informative)
+    station: null           # mountpoint of data/ign/ergnss_stations.json
+    lat: 40.2889            # the base (foot of the radio mast); default ~600 m north of URJC building 3
+    lon: -3.8195
+    h: 735.0
+    world_xy: null          # placement world: [x, y] in the scene frame
+  base_station: {station_id: 1, constellations: [G, R], code_sigma_m: 0.3, phase_sigma_m: 0.003,
+                 position_error_m: 0.0, elevation_mask_deg: 10.0, rate_hz: 1.0, station_position_every_s: 10.0,
+                 latency_s: 0.0, drop_probability: 0.0}
+  internet: {latency_mean_s: 0.3, latency_jitter_s: 0.1, loss_probability: 0.01, indoor_outage: true,
+             outage_polygons: []}
+  radio:
+    freq_mhz: 868.0
+    tx_power_dbm: 27.0
+    tx_gain_dbi: 2.0
+    rx_gain_dbi: 2.0
+    sensitivity_dbm: -110.0
+    shadowing_db: 4.0             # ASSUMPTION: random term per message (what the geometry does not model)
+    latency_s: 0.05
+    base_antenna_height_m: 2.0
+    model: rays                   # rays (gnss_sim_core/radio.py; needs a scene) | log_distance (phase 4)
+    path_loss_exponent: 2.7       # model log_distance only. ASSUMPTION
+    rays:                         # ALL ASSUMPTIONS, not calibrated (docs/parameters.md)
+      ground_reflection: true     # two-ray, coherent with the direct path
+      wall_reflections: true      # single bounce on vertical planes, added in power
+      polarization: vertical      # vertical | horizontal
+      max_reflection_path_m: 600.0
+      min_plane_area_m2: 4.0
+      roughness_loss_db: 0.0
+      default_rover_height_m: 1.0
+  outage_windows: []              # [[t1, t2], ...] seconds since the first message with the link cut

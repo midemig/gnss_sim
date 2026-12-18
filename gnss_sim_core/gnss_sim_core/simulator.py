@@ -58,7 +58,8 @@ class GnssSimulator:
         if nav is None and (not rin or rin == 'auto'):
             # default: the broadcast ephemerides of the simulated date, downloaded on the first epoch
             from .ephemeris_provider import AutoEphemeris
-            self.auto_eph = AutoEphemeris(c['ephemeris'].get('cache_dir'), c['ephemeris'].get('refresh_s', 300.0))
+            self.auto_eph = AutoEphemeris(c['ephemeris'].get('cache_dir'), c['ephemeris'].get('refresh_s', 300.0),
+                                          extrapolate_future=c['ephemeris'].get('extrapolate_future', True))
             self._set_nav(NavData())
         else:
             self._set_nav(nav if nav is not None else NavData.from_files(rin))
@@ -79,7 +80,8 @@ class GnssSimulator:
     def _set_nav(self, nav):
         c = self.cfg
         self.nav = nav
-        self.eph = Ephemerides(nav, systems=c['constellations'], max_age=c['ephemeris'].get('max_age_s'))
+        self.eph = Ephemerides(nav, systems=c['constellations'], max_age=c['ephemeris'].get('max_age_s'),
+                               time_shift=self.auto_eph.shift if self.auto_eph is not None else None)
         self.prns = np.array(self.eph.satellites, dtype='U3')
         self.systems = np.array([p[0] for p in self.prns], dtype='U1')
         glo = nav.glonass_channels()

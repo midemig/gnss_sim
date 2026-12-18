@@ -122,21 +122,37 @@ class AtmosphereModel:
             p, T = v['pressure_hpa'], v['temperature_c'] + 273.15
             return p, T, v['rel_humidity']
         if src == 'random':
-            if self._random_met is None:
-                r = self.trop['random']
-                p0, T0, _ = atm.standard_atmosphere(h_ortho, 0.5)
-                self._random_met = (p0 + self.rng.normal(0, r['pressure_sigma_hpa']),
-                                    r['temperature_mean_c'] + 273.15 - 0.0065 * h_ortho +
-                                    self.rng.normal(0, r['temperature_sigma_c']),
-                                    self.rng.uniform(r['rh_min'], r['rh_max']))
-            return self._random_met
+            return self._random(h_ortho)
         if src == 'open_meteo':
             from . import meteo
             day = time.strftime('%Y-%m-%d', time.gmtime(t_unix))
             if day not in self._met:
-                self._met[day] = meteo.fetch_day(self.frame.lat, self.frame.lon, day, self.trop.get('cache_dir'))
+                try:
+                    self._met[day] = meteo.fetch_day(self.frame.lat, self.frame.lon, day, self.trop.get('cache_dir'))
+                    if not np.all(np.isfinite(self._met[day]['pressure_hpa'])):
+                        raise ValueError('no weather data for %s' % day)
+                except Exception as e:  # noqa: BLE001  (network, HTTP 400 for dates beyond the forecast, empty data)
+                    alt = self.trop.get('on_error', 'raise')
+                    if alt not in ('random', 'standard'):
+                        raise
+                    import warnings
+                    warnings.warn('Open-Meteo has no weather for %s (%s): troposphere source %s instead'
+                                  % (day, e, alt))
+                    self._met[day] = alt
+            if isinstance(self._met[day], str):
+                return self._random(h_ortho) if self._met[day] == 'random' else None
             return meteo.at(self._met[day], t_unix, h_ortho)
         raise ValueError('unknown troposphere source %s' % src)
+
+    def _random(self, h_ortho):
+        if self._random_met is None:
+            r = self.trop['random']
+            p0, T0, _ = atm.standard_atmosphere(h_ortho, 0.5)
+            self._random_met = (p0 + self.rng.normal(0, r['pressure_sigma_hpa']),
+                                r['temperature_mean_c'] + 273.15 - 0.0065 * h_ortho +
+                                self.rng.normal(0, r['temperature_sigma_c']),
+                                self.rng.uniform(r['rh_min'], r['rh_max']))
+        return self._random_met
 
     def tropo(self, t_unix, el, lat, h_ell, doy, receiver_cfg):
         """(true slant delay, receiver model) [m]."""

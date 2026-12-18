@@ -31,7 +31,7 @@ material, and every intersection along a ray, i.e. the foliage length). A depend
 python3 -m venv --system-site-packages .venv          # system site: rclpy for the ROS node
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pip install -e gnss_sim_core -e gnss_sim_tools   # or use PYTHONPATH as the Makefile does
-make test                                              # 35 tests
+make test                                              # 103 tests
 ```
 
 ROS 2 node (Rolling):
@@ -69,6 +69,53 @@ Offline, a bag can be re-written with the simulated GNSS added or replacing the 
 python -m gnss_sim_tools.bag_sim <in bag> <out bag> --gt urjc:gi1 --exclude '/zed2/.*'      # adds /gnss_sim/*
 python -m gnss_sim_tools.bag_sim <in bag> <out bag> --gt traj.tum --t0 <POSIX> --lever x y z --replace /gps/fix
 ```
+
+## Web configurator (prepare a session before running it)
+
+```bash
+pip install flask                                   # the only extra dependency (pillow is already required)
+python -m gnss_sim_tools.webconfig --port 8765      # then open http://127.0.0.1:8765  (page in Spanish)
+python -m gnss_sim_tools.webconfig --check config/sessions/sesion.yaml   # the same previews on the terminal
+```
+
+A small local Flask application (`gnss_sim_tools/webconfig`, no ROS, no Gazebo) to choose the scenario, look at
+what the simulator itself computes for it and save a YAML that `load_config`, the tools and the ROS nodes read:
+
+- date and time (UTC, with the local time of Madrid), duration; weather / troposphere source (Open-Meteo of the
+  date, manual values, random per session, standard), ionosphere, receiver type, constellations, mask, seeds; every
+  value that is an ASSUMPTION (not calibrated) is marked, with the help texts of `docs/parameters.md`;
+- RTK base station: off, NTRIP over internet (the base is an IGN station chosen from the list in `data/ign`,
+  "CERCANA3" = the ERGNSS station nearest to the scene origin, or coordinates typed / clicked on the map) or a
+  radio link with the base placed by a click on the top view of the scene;
+- previews, recomputed when the form changes: sky plot at a rover point clicked on the scene (visible, blocked by
+  the scene, tracked, used; DOP and expected error of the snapshot fix), a time series over the session, the
+  baseline and what the RTK behaviour model does with it, the radio coverage map of the scene and the link budget
+  at the rover; on demand, the whole chain (ZED-F9P emulator + base + link) with the rover standing at that point;
+- save / download the YAML (`config/sessions/` by default), the command lines to use it, load a YAML back.
+
+The YAML carries two new sections, `session` (start, duration, scene, preview point) and `corrections` (base
+position and quality, internet and radio link parameters). `ntrip_caster` and `correction_link` take them as the
+defaults of their parameters and the three nodes start the simulated clock at `session.start_utc`, so
+`ros2 launch gnss_sim_ros rtk_sim.launch.py config:=<yaml> scene:=<npz> corrections:=radio link:=radio` runs the
+configured session (`base_lat:=` etc. still override). No extra file is needed for a base inside the world.
+
+Radio link through the scene (`gnss_sim_core/radio.py`, `corrections.radio.model: rays`): direct path with the
+penetration loss of every wall crossed, ground reflection (two-ray, coherent) and single-bounce reflections on
+facades (image method, added in power), on the same scene and ray caster as the satellites. It is geometric and
+NOT calibrated: no diffraction, smooth surfaces, isotropic antennas (all assumptions in the module docstring and
+`docs/parameters.md`). `model: log_distance` is the link of phase 4, and what `RadioLink` does without a scene.
+
+Dates later than now have no ephemerides: the latest broadcast orbits are repeated a whole number of ground track
+repeat periods earlier (`ephemeris.extrapolate_future`, sky geometry to about 1 degree, checked against real
+ephemerides 2 and 20 days ahead: median 0.1-0.5 deg, one GLONASS satellite 4 deg, the two eccentric Galileo
+satellites E14/E18 wrong); the weather is the Open-Meteo forecast up to ~16 days and a random draw beyond.
+
+Limits: a pre-run configurator, not live control; one rover point (static) in the previews; the map tiles and
+Leaflet come from a CDN (without internet the page shows a schematic plot of the stations instead, everything else
+works); the IGN list has coordinates rounded to 0.01 deg and no heights (`python -m
+gnss_sim_tools.webconfig.stations` downloads it again). The page's JavaScript is exercised in the tests with Qt's
+JavaScript engine and a stub DOM (`gnss_sim_tools/tests/js`), not in a real browser: figures of what it draws are in
+`docs/figures/webconfig` (rendered from that harness, they are not browser screenshots).
 
 ## Minimal example
 

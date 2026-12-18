@@ -62,7 +62,7 @@ class GnssSimNode(Node):
         self.scene_frame = g('scene_frame')
         self.antenna_frame = g('antenna_frame')
         self.offset = np.array(g('antenna_offset'), float)
-        self.clock = SimClock(self, g('time_offset_s'))
+        self.clock = SimClock(self, g('time_offset_s'), cfg['session'].get('start_utc'))
         self.rf = ReceiverFilter(self.sim) if cfg['receiver']['navigation_filter']['enabled'] else None
         self.prev = None
         p('fix_frame', 'gps_link')

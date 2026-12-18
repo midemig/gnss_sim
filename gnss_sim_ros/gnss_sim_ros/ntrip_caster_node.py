@@ -94,31 +94,34 @@ class NtripCasterNode(Node):
         super().__init__('ntrip_caster')
         p = self.declare_parameter
         p('config', '')
-        p('base_lat', 40.2889)              # default: ~600 m north of building 3 (URJC); set the real base here
-        p('base_lon', -3.8195)
-        p('base_h', 735.0)
-        p('station_id', 1)
-        p('port', 2101)
-        p('mountpoint', 'SIM_RTCM3')
-        p('rate_hz', 1.0)
-        p('station_position_every_s', 10.0)
-        p('constellations', ['G', 'R'])
-        p('code_sigma_m', 0.3)
-        p('phase_sigma_m', 0.003)
-        p('position_error_m', 0.0)
-        p('drop_probability', 0.0)
-        p('latency_s', 0.0)
-        p('time_offset_s', 0.0)
-        p('elevation_mask_deg', 10.0)
         g = lambda n: self.get_parameter(n).value  # noqa: E731
         cfg = load_config(g('config') or None)
+        # the defaults of the parameters are the configuration's corrections.base / corrections.base_station
+        # (config.py: ~600 m north of URJC building 3 unless the YAML says otherwise); a parameter overrides them
+        b, bs = cfg['corrections']['base'], cfg['corrections']['base_station']
+        p('base_lat', float(b['lat']))
+        p('base_lon', float(b['lon']))
+        p('base_h', float(b['h']))
+        p('station_id', int(bs['station_id']))
+        p('port', 2101)
+        p('mountpoint', 'SIM_RTCM3')
+        p('rate_hz', float(bs['rate_hz']))
+        p('station_position_every_s', float(bs['station_position_every_s']))
+        p('constellations', [str(x) for x in bs['constellations']])
+        p('code_sigma_m', float(bs['code_sigma_m']))
+        p('phase_sigma_m', float(bs['phase_sigma_m']))
+        p('position_error_m', float(bs['position_error_m']))
+        p('drop_probability', float(bs['drop_probability']))
+        p('latency_s', float(bs['latency_s']))
+        p('time_offset_s', 0.0)
+        p('elevation_mask_deg', float(bs['elevation_mask_deg']))
         cfg['constellations'] = list(g('constellations'))
         self.base = BaseStation(GnssSimulator(cfg), g('base_lat'), g('base_lon'), g('base_h'), g('station_id'),
                                 g('constellations'), g('code_sigma_m'), g('phase_sigma_m'), g('position_error_m'),
                                 g('elevation_mask_deg'), cfg['seed'])
         self.rng = np.random.default_rng([int(cfg['seed']), 6])
         self.par = {k: g(k) for k in ('rate_hz', 'station_position_every_s', 'drop_probability', 'latency_s')}
-        self.clock = SimClock(self, g('time_offset_s'))
+        self.clock = SimClock(self, g('time_offset_s'), cfg['session'].get('start_utc'))
         self.caster = Caster(g('port'), g('mountpoint'), self.get_logger())
         from rtcm_msgs.msg import Message
         self.Msg = Message

@@ -9,5 +9,11 @@ description = "Offline tools of gnss_sim: bag extraction (no ROS), validation, f
 requires-python = ">=3.9"
 dependencies = ["gnss_sim_core", "numpy", "pyyaml", "matplotlib", "rosbags", "mcap", "zstandard", "open3d"]
 
+[project.optional-dependencies]
+webconfig = ["flask", "pillow"]
+
 [tool.setuptools]
-packages = ["gnss_sim_tools"]
+packages = ["gnss_sim_tools", "gnss_sim_tools.webconfig"]
+
+[tool.setuptools.package-data]
+"gnss_sim_tools.webconfig" = ["static/*"]

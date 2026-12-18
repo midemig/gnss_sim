@@ -21,6 +21,12 @@
       pequeños (fachadas 1,05 m, transición 3,44 m, interior 15,8 m).
 - [x] El simulador se usa como fuente GNSS del banco de pruebas INOUT (`midemig/inout_sim`, `bench/`). Estado en
       `inout_sim/docs/ESTADO_BANCO_SIMULADO.md`: piloto de 20 secuencias casi completo (falta la seq_074).
+- [x] Configurador web previo a la ejecución (`python -m gnss_sim_tools.webconfig`, rama `web-configurator`,
+      2026-12-18): fecha, atmósfera, receptor, base RTK (estaciones del IGN, CERCANA3, coordenadas o dentro del
+      mundo), enlace NTRIP o radio, vistas previas calculadas por el simulador y YAML con las secciones nuevas
+      `session` y `corrections` que leen los nodos. Radio por rayos sobre la escena (`gnss_sim_core/radio.py`:
+      oclusión, suelo y un rebote en fachadas; sin calibrar, sin difracción). Fechas futuras con órbitas repetidas.
+      Sin verificar en un navegador real (no hay ninguno en la máquina): el JavaScript se prueba con el motor de Qt.
 - [ ] Pendiente:
   - GNSS en interior: modelo de señal débil o NLOS (el real sigue ~14 satélites a ~15 dB-Hz; el simulado ~4). No
     es por el número de plantas, comprobado;

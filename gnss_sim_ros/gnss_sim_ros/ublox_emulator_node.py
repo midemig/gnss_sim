@@ -131,7 +131,7 @@ class UbloxEmulatorNode(Node):
         self.emu = ZedF9pEmulator(cfg, scene=scene)
         self.scene_frame, self.antenna_frame = g('scene_frame'), g('antenna_frame')
         self.offset = np.array(g('antenna_offset'), float)
-        self.clock = SimClock(self, g('time_offset_s'))
+        self.clock = SimClock(self, g('time_offset_s'), cfg['session'].get('start_utc'))
         self.tr = TcpTransport(g('tcp_port')) if g('tcp_port') > 0 else PtyTransport(g('device_link'))
         self.pose = None
         self.prev = None

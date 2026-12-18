@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurador gnss_sim</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Configurador de sesión <span class="mono">gnss_sim</span></h1>
+    <p class="sub">Prepara una sesión antes de lanzarla: fecha, atmósfera, receptor y correcciones RTK, con una vista
+      previa calculada por el propio simulador. No controla una simulación en marcha.</p>
+  </div>
+  <div class="loadbar">
+    <label for="cfgSelect">Partir de</label>
+    <select id="cfgSelect"></select>
+    <button id="btnLoad" type="button">Cargar</button>
+    <label class="filebtn">Subir YAML…<input id="fileYaml" type="file" accept=".yaml,.yml"></label>
+  </div>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main class="layout">
+  <section class="formcol" aria-label="Parámetros">
+    <p class="legendline"><span class="badge">SUPUESTO</span> valor no medido ni calibrado
+      (como en <span class="mono">docs/parameters.md</span>).</p>
+    <form id="form" autocomplete="off"></form>
+  </section>
+
+  <section class="previewcol" aria-label="Vista previa">
+    <article class="card" id="cardScene">
+      <div class="cardhead">
+        <h2>Escena</h2>
+        <div class="seg" role="group" aria-label="Qué coloca el clic">
+          <button type="button" id="placeRover" class="on">Clic: rover</button>
+          <button type="button" id="placeBase">Clic: base</button>
+        </div>
+        <label class="chk" id="covToggleWrap"><input type="checkbox" id="covToggle" checked> Cobertura de radio</label>
+        <button type="button" id="fitScene" class="ghost">Encajar</button>
+      </div>
+      <div class="canvaswrap">
+        <canvas id="sceneCanvas" width="900" height="560" tabindex="0"
+                aria-label="Vista cenital de la escena. Clic para colocar el rover o la base; rueda para ampliar; arrastrar para mover."></canvas>
+        <div id="covLegend" class="covlegend" hidden></div>
+        <div id="sceneBusy" class="busy" hidden>calculando…</div>
+      </div>
+      <p class="hint" id="sceneInfo">Rueda: ampliar. Arrastrar: mover. Clic: colocar.</p>
+    </article>
+
+    <article class="card">
+      <div class="cardhead"><h2>Cielo en el punto del rover</h2><span id="skyTime" class="muted"></span></div>
+      <div id="notes"></div>
+      <div class="skyrow">
+        <div id="skyPlot" class="skyplot"></div>
+        <div class="skyside">
+          <div id="skyStats" class="tiles"></div>
+          <div id="skyLegend" class="legend"></div>
+          <p class="hint" id="skyHint"></p>
+        </div>
+      </div>
+      <details class="tablewrap"><summary>Tabla de satélites</summary><div id="skyTable"></div></details>
+    </article>
+
+    <article class="card">
+      <div class="cardhead"><h2>Durante la sesión</h2><span id="seriesInfo" class="muted"></span></div>
+      <div class="charts">
+        <figure><figcaption>Satélites</figcaption><div id="chartSats" class="chart"></div></figure>
+        <figure><figcaption>Error horizontal esperado (1σ) de la solución instantánea</figcaption>
+          <div id="chartErr" class="chart"></div></figure>
+      </div>
+      <p class="hint">Solución instantánea por mínimos cuadrados en el punto del rover (antena parada). El filtro de
+        navegación del receptor suaviza este error; en interior puede no haber solución.</p>
+    </article>
+
+    <article class="card" id="cardLink">
+      <div class="cardhead"><h2 id="linkTitle">Estación base y enlace</h2></div>
+      <div id="linkBody"></div>
+      <div id="mapWrap" hidden>
+        <div id="map" class="map"></div>
+        <canvas id="mapFallback" class="map" width="900" height="420" hidden
+                aria-label="Mapa esquemático de estaciones (sin conexión)"></canvas>
+        <p class="hint" id="mapHint"></p>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="cardhead"><h2>Comprobación de la cadena completa</h2>
+        <button type="button" id="btnRun">Simular con el rover parado</button></div>
+      <p class="hint">Ejecuta el emulador del ZED-F9P, la estación base y el enlace de la configuración con la antena
+        fija en el punto del rover (hasta 300 épocas; tarda del orden de un minuto).</p>
+      <div id="runBody"></div>
+    </article>
+
+    <article class="card">
+      <div class="cardhead"><h2>Guardar</h2></div>
+      <div class="saverow">
+        <label for="fileName">Nombre</label>
+        <input id="fileName" type="text" value="sesion.yaml" spellcheck="false">
+        <button type="button" id="btnSave" class="primary">Guardar en el servidor</button>
+        <button type="button" id="btnDownload">Descargar</button>
+      </div>
+      <p class="hint" id="saveInfo"></p>
+      <div id="commands"></div>
+      <details class="tablewrap"><summary>YAML que se escribe</summary><pre id="yamlText" class="yaml"></pre></details>
+    </article>
+  </section>
+</main>
+<div id="tip" class="tip" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

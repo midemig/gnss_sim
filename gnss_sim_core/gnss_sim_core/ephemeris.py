@@ -36,8 +36,11 @@ def _gal_e1_preferred(rec):
 class Ephemerides:
     """Per-satellite record selection + vectorised position/clock evaluation."""
 
-    def __init__(self, nav, systems=('G', 'R', 'E'), max_age=None):
+    def __init__(self, nav, systems=('G', 'R', 'E'), max_age=None, time_shift=None):
         self.nav = nav
+        # per system: seconds subtracted from the evaluation time (ephemeris_provider: epochs later than the
+        # available ephemerides are served by the orbit of one or more ground track repeat periods earlier)
+        self.time_shift = dict(time_shift or {})
         self.systems = tuple(systems)
         self.max_age = dict(MAX_AGE, **(max_age or {}))
         self.glo_k = nav.glonass_channels()
@@ -69,7 +72,7 @@ class Ephemerides:
 
     def pos_clk(self, prn, t):
         """ECEF position (n, 3) and clock offset (n,) [s] of prn at GPS times t (n,); NaN where no ephemeris."""
-        t = np.atleast_1d(np.asarray(t, float))
+        t = np.atleast_1d(np.asarray(t, float)) - self.time_shift.get(prn[0], 0.0)
         pos = np.full((len(t), 3), np.nan)
         clk = np.full(len(t), np.nan)
         if prn not in self._recs:
@@ -90,6 +93,7 @@ class Ephemerides:
         if prn not in self._recs:
             return np.nan
         recs, _ = self._recs[prn]
+        t = t - self.time_shift.get(prn[0], 0.0)
         j = self.select(prn, t)[0]
         if j < 0:
             return np.nan
