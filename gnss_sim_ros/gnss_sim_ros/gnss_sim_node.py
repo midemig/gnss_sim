@@ -4,6 +4,9 @@ Input (parameter ``pose_source``):
   - 'tf': looks up ``antenna_frame`` in ``scene_frame`` at ``rate`` Hz (stamp: the TF's)
   - 'pose': subscribes to ``~/pose`` (geometry_msgs/PoseStamped in ``scene_frame``); the antenna is the pose's
     position plus ``antenna_offset`` rotated by its orientation
+  - 'odometry': subscribes to ``~/odom`` (nav_msgs/Odometry in ``scene_frame``, e.g. Gazebo's ground truth),
+    antenna as for 'pose', at most ``rate`` Hz (by the message stamps)
+seed (>= 0) replaces the configuration's seed and atmosphere.session_seed (one session per seed).
 Time: the message/TF stamp (sim time when use_sim_time) is the UTC epoch; time_offset_s shifts it, and a clock
 that is not a date (Gazebo starts at 0) is mapped to now (simtime.py). Ephemerides of that date are downloaded
 automatically unless the configuration lists RINEX files.
@@ -23,6 +26,7 @@ import numpy as np
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import PointStamped, PoseStamped
+from nav_msgs.msg import Odometry
 from sensor_msgs.msg import NavSatFix, NavSatStatus
 from rclpy.node import Node
 
@@ -55,8 +59,11 @@ class GnssSimNode(Node):
         p('antenna_offset', [0.0, 0.0, 0.0])
         p('rate', 1.0)
         p('time_offset_s', 0.0)
+        p('seed', -1)
         g = lambda n: self.get_parameter(n).value  # noqa: E731
-        cfg = load_config(g('config') or None)
+        seed = int(g('seed'))
+        cfg = load_config(g('config') or None,
+                          {'seed': seed, 'atmosphere': {'session_seed': seed}} if seed >= 0 else None)
         scene = Scene.load_npz(g('scene')) if g('scene') else None
         self.sim = GnssSimulator(cfg, scene=scene)
         self.scene_frame = g('scene_frame')
@@ -65,6 +72,8 @@ class GnssSimNode(Node):
         self.clock = SimClock(self, g('time_offset_s'), cfg['session'].get('start_utc'))
         self.rf = ReceiverFilter(self.sim) if cfg['receiver']['navigation_filter']['enabled'] else None
         self.prev = None
+        self.period = 1.0 / float(g('rate'))
+        self.last_odom = None
         p('fix_frame', 'gps_link')
         self.fix_frame = self.get_parameter('fix_frame').value
         self.pub_fix = self.create_publisher(NavSatFix, '~/fix', 10)
@@ -72,6 +81,8 @@ class GnssSimNode(Node):
         self.pub_truth = self.create_publisher(PointStamped, '~/truth', 10)
         if g('pose_source') == 'pose':
             self.create_subscription(PoseStamped, '~/pose', self.on_pose, 10)
+        elif g('pose_source') == 'odometry':
+            self.create_subscription(Odometry, '~/odom', self.on_odom, 10)
         else:
             from tf2_ros import Buffer, TransformListener
             self.tf_buffer = Buffer()
@@ -94,6 +105,16 @@ class GnssSimNode(Node):
     def on_pose(self, msg):
         q = msg.pose.orientation
         pos = msg.pose.position
+        rx = np.array([pos.x, pos.y, pos.z]) + quat_rotate((q.x, q.y, q.z, q.w), self.offset)
+        self.process(msg.header.stamp, rx)
+
+    def on_odom(self, msg):
+        t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        if self.last_odom is not None and self.last_odom <= t < self.last_odom + self.period - 1e-3:
+            return
+        self.last_odom = t
+        q = msg.pose.pose.orientation
+        pos = msg.pose.pose.position
         rx = np.array([pos.x, pos.y, pos.z]) + quat_rotate((q.x, q.y, q.z, q.w), self.offset)
         self.process(msg.header.stamp, rx)
 
