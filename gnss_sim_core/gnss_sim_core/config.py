@@ -146,12 +146,19 @@ DEFAULTS = {
         },
         # ---- RTK / DGNSS behaviour model (rtk.py): ALL ASSUMPTIONS except where a source is given
         'rtk': {
+            # CALIBRATED on the ZED-F9P recordings of 2026-12-22 (report_phase6.md): corrections_startup_s,
+            # time_to_float_s, fixed_hold_s, hold_sigma_rate_m_s, min_sats_fix, time_to_fix_s, release_tau_s,
+            # float_code_weight_*, float_convergence_s, sigma_float_floor_m; the rest are ASSUMPTIONS
             'max_correction_age_s': 60.0,     # u-blox F9 CFG-NAVSPG-CONSTR_DGNSSTO default
-            'fixed_hold_s': 10.0, 'float_max_age_s': 30.0,
-            'min_sats_float': 5, 'min_sats_fix': 6,
-            'time_to_float_s': 2.0, 'time_to_fix_s': 10.0, 'fix_time_baseline_km': 10.0, 'max_fix_baseline_km': 35.0,
+            'corrections_startup_s': 2.5,     # first corrections -> first DGNSS epoch
+            'fixed_hold_s': 60.0, 'float_max_age_s': 30.0, 'hold_sigma_rate_m_s': 0.001,
+            'min_sats_float': 5, 'min_sats_fix': 11, 'min_sats_fix_hold': 6,
+            'time_to_float_s': 1.0, 'time_to_fix_s': 12.0, 'time_to_fix_spread': 0.25,
+            'fix_time_baseline_km': 10.0, 'max_fix_baseline_km': 35.0,
             'sigma_fixed_m': 0.01, 'ppm_fixed': 1.0, 'vertical_factor': 1.5,   # ZED-F9P datasheet: 0.01 m + 1 ppm
-            'sigma_float_start_m': 1.0, 'sigma_float_floor_m': 0.3, 'ppm_float': 5.0, 'float_convergence_s': 60.0,
+            'sigma_float_floor_m': 0.1, 'ppm_float': 3.0,
+            'float_code_weight_start': 1.0, 'float_code_weight_end': 0.2, 'float_convergence_s': 30.0,
+            'release_tau_s': 12.0,
             'tau_fixed_s': 60.0, 'tau_float_s': 20.0,
             'slip_fraction': 0.5, 'p_wrong_fix_per_nlos': 0.1, 'wrong_fix_offset_m': 0.25,
             'carrier_clean_paths': [0, 1],    # path types whose carrier counts as clean (LOS, LOS+multipath)

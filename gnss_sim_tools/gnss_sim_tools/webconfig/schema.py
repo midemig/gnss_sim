@@ -198,8 +198,14 @@ GROUPS = [
         F(RTK + 'max_correction_age_s', 'RTK: edad máxima de las correcciones', 'u-blox CFG-NAVSPG-CONSTR_DGNSSTO '
           '(valor por defecto). Define cuándo se cae a SPP en un corte.', unit='s', step=5, min=1, show_if=ON,
           advanced=True),
-        F(RTK + 'time_to_fix_s', 'RTK: tiempo hasta fijar', 'A distancia cero; crece con la línea base.', unit='s',
-          assumption=A, step=1, min=0, show_if=ON, advanced=True),
+        F(RTK + 'time_to_fix_s', 'RTK: tiempo hasta fijar', 'Tiempo en float a distancia cero; crece con la línea '
+          'base. Calibrado con las grabaciones del 2026-12-22 (41 s y 28 s de float a 17,9 km).', unit='s', step=1,
+          min=0, show_if=ON, advanced=True),
+        F(RTK + 'fixed_hold_s', 'RTK: fix mantenido sin correcciones', 'El ZED-F9P mantiene el fix hasta que las '
+          'correcciones caducan (60 s medidos el 2026-12-22).', unit='s', step=5, min=0, show_if=ON, advanced=True),
+        F(RTK + 'min_sats_fix', 'RTK: satélites con portadora limpia para fijar', 'Medido el 2026-12-22: sin fix '
+          'con 8-10 en 115 s, fix con 14; mantenerlo pide menos (min_sats_fix_hold).', type='int', step=1, min=4,
+          show_if=ON, advanced=True),
         F(RTK + 'fix_time_baseline_km', 'RTK: distancia que duplica el tiempo de fijado', 'Primer fix: 13 s a 1 km, '
           '47 s a 35 km con los valores por defecto.', unit='km', assumption=A, step=1, min=0.1, show_if=ON,
           advanced=True),
@@ -209,7 +215,8 @@ GROUPS = [
           unit='m', step=0.005, min=0, show_if=ON, advanced=True),
         F(RTK + 'ppm_fixed', 'RTK: error en fixed (ppm de la línea base)', 'Datasheet del ZED-F9P.', unit='ppm',
           step=0.5, min=0, show_if=ON, advanced=True),
-        F(RTK + 'sigma_float_floor_m', 'RTK: error en float (suelo)', '', unit='m', assumption=A, step=0.05, min=0,
+        F(RTK + 'sigma_float_floor_m', 'RTK: error en float (suelo)', 'Se suma al error de la solución de código '
+          'ponderado (float_code_weight_*): junto a edificios el float queda a metros.', unit='m', step=0.05, min=0,
           show_if=ON, advanced=True),
         F(RTK + 'ppm_float', 'RTK: error en float (ppm de la línea base)', '', unit='ppm', assumption=A, step=0.5,
           min=0, show_if=ON, advanced=True),

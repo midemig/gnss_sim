@@ -46,6 +46,8 @@ class ZedF9pEmulator:
         # caller (offline) or from the caster's ~/truth topic (ROS)
         self.base_offset_enu = np.zeros(3)
         self.base_code_sigma_m = None
+        self.rtk_out = None            # latest RTK (float/fixed) output, until the receiver leaves RTK
+        self.release = None            # (time, offset): the output relaxing from the last RTK position
         self.log = []
         self.t0 = None
         self.ttff = None
@@ -171,18 +173,28 @@ class ZedF9pEmulator:
                 elif int(m.path[i]) == 2:
                     clean.add(prn)
                     nlos += 1
+        code_err = fo.enu - rx if fo.ok and fo.initialised else None
         state, err, sg = self.rtk.step(t_unix, age if self.base_ecef is not None else None, base_km, clean, nlos,
-                                       self.dgnss_mode)
+                                       self.dgnss_mode, code_err=code_err)
         if state in (FLOAT, FIXED):
             enu = rx + err + self.base_offset_enu        # relative to a wrongly broadcast base: shifted by its error
             cov = np.diag(sg ** 2)
+            if state == FLOAT and code_err is not None and np.all(np.isfinite(fo.cov_enu)):
+                cov = cov + self.rtk.code_weight(t_unix) ** 2 * fo.cov_enu
             ok = True
+            self.rtk_out = enu
+            self.release = None
         else:
             enu, cov, ok = fo.enu, fo.cov_enu, fo.ok and fo.initialised
             if state == DGNSS:
                 enu = enu + self.base_offset_enu
             if not np.all(np.isfinite(cov)):
                 ok = False
+            if self.rtk_out is not None and ok:          # just left RTK: start from the RTK position
+                self.release = (t_unix, self.rtk_out - enu)
+                self.rtk_out = None
+            if self.release is not None and ok:          # the receiver's filter relaxes to the code solution
+                enu = enu + self.release[1] * np.exp(-(t_unix - self.release[0]) / rc['release_tau_s'])
         if ok and self.ttff is None:
             self.ttff = t_unix - self.t0
         self.epochs += 1

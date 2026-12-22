@@ -74,30 +74,53 @@ def test_emulator_answers_driver_configuration():
 
 
 def test_emulator_reaches_rtk_fixed_and_degrades_without_corrections():
+    """the behaviour of the ZED-F9P recordings of 2026-12-22: corrections used ~2.5 s after the first one, the fix
+    kept until the corrections are max_correction_age_s old, then SPP relaxing from the RTK position."""
     cfg = _cfg()
     emu = ZedF9pEmulator(cfg, scene=_open_scene())
     base = BaseStation(GnssSimulator(dict(cfg, constellations=['G', 'R'])), 40.4258, -3.7038, 700.0)  # ~1 km N
-    states = []
-    for k in range(60):
+    states, herr = [], []
+    for k in range(110):
         t = T0 + k
-        if k < 30:
+        if k < 40:
             emu.handle_input(base.frames(t, with_station=(k % 10 == 0)), t)
         _, info = emu.epoch(t, [0, 0, 1.5], [0, 0, 0], t)
         states.append(info['state'])
+        herr.append(np.hypot(*info['error'][:2]))
         if info['state'] == FIXED:
-            assert np.hypot(*info['error'][:2]) < 0.1
-    assert states[0] in (DGNSS, FLOAT) and FIXED in states[:30]
-    assert states[30 + 5] == FIXED                    # still within fixed_hold_s (10 s)
-    assert states[-1] in (DGNSS, FLOAT) and FIXED not in states[45:]
+            assert herr[-1] < 0.15
+    assert states[0] == SPP and states[4] in (DGNSS, FLOAT) and FIXED in states[:40]
+    assert all(s == FIXED for s in states[45:98])          # corrections 58 s old at k = 97: fix kept
+    assert all(s == SPP for s in states[101:])             # older than 60 s
+    assert herr[101] < herr[109]                            # the output relaxes from the RTK position
 
 
 def test_rtk_model_baseline_limits_fix():
     p = load_config()['receiver']['rtk']
     far = RtkModel(p)
-    assert all(far.step(t, 1.0, 60.0, set(range(10)), 0)[0] != FIXED for t in range(120))
+    assert all(far.step(t, 1.0, 60.0, set(range(14)), 0)[0] != FIXED for t in range(120))
     near = RtkModel(p)
-    assert any(near.step(t, 1.0, 1.0, set(range(10)), 0)[0] == FIXED for t in range(60))
-    assert RtkModel(p).step(0, None, 1.0, set(range(10)), 0)[0] == SPP
+    assert any(near.step(t, 1.0, 1.0, set(range(14)), 0)[0] == FIXED for t in range(60))
+    assert RtkModel(p).step(0, None, 1.0, set(range(14)), 0)[0] == SPP
+
+
+def test_rtk_model_fix_needs_more_satellites_than_it_keeps():
+    p = load_config()['receiver']['rtk']
+    few = RtkModel(p)                                    # 10 clean carriers: float, never fixed (bag 123248)
+    assert all(few.step(t, 1.0, 17.9, set(range(10)), 0)[0] != FIXED for t in range(200))
+    m = RtkModel(p)
+    st = [m.step(t, 0.0, 17.9, set(range(14)), 0)[0] for t in range(150)]   # a correction every epoch
+    assert st[2] == SPP and st[3] == DGNSS and st[4] == FLOAT and FIXED in st   # startup 2.5 s, float 1 s later
+    assert all(m.step(150 + t, 1.0, 17.9, set(range(8)), 0)[0] == FIXED for t in range(30))   # kept with 8
+
+
+def test_rtk_model_float_error_follows_the_code_error():
+    p = load_config()['receiver']['rtk']
+    m = RtkModel(p)
+    code = np.array([3.0, 0.0, 0.0])
+    out = [m.step(t, 1.0, 17.9, set(range(8)), 0, code_err=code) for t in range(200)]
+    e = np.array([o[1][0] for o in out if o[0] == FLOAT])
+    assert e[0] > 2.0 and abs(np.mean(e[-50:]) - p['float_code_weight_end'] * 3.0) < 0.3
 
 
 # ------------------------------------------------------------------ links

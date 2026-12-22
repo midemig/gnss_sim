@@ -19,3 +19,10 @@ ephemeris:
 # ephemeris: not set -> the broadcast ephemerides of the simulated date (today when simulating live), downloaded
 # from BKG and cached in ~/.cache/gnss_sim/rinex. Set ephemeris.rinex to use specific files.
 elevation_mask_deg: 10.0
+# The robot's RTK corrections (recordings of 2026-12-22): NTRIP over the robot's internet link from the ERGNSS
+# station MAD1 (mountpoint MAD13M, RTCM 3.2 MSM, station id 1015, 17.9 km north-east of the campus); the ARP is the
+# one its RTCM 1006 broadcasts. The corrections kept arriving inside building 3 (no indoor outage).
+corrections:
+  base: {placement: ign_station, station: MAD13M, lat: 40.4072447, lon: -3.6861310, h: 724.477}
+  base_station: {station_id: 1015}
+  internet: {indoor_outage: false}

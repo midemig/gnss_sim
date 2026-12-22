@@ -38,18 +38,21 @@ fase 1 con `make sensitivity` ([`phase1_sensitivity.md`](phase1_sensitivity.md))
 | Arranque y reinicio | `init_min_svs`, `init_max_hsigma_m`, `reset_after_bad_epochs` | 5 / 10 m / 3 | SUPUESTO | Causa la cola de arranque de gi1 |
 | Covarianza reportada | `navigation_filter.reported_covariance` | filter | Modelo de hAcc de u-blox desconocido | Muy alta en NEES (90 / 23 / 18) |
 | Máscara de validez | `navigation_filter.pacc_mask_m` | 100 m | u-blox pAcc mask (supuesto) | — |
-| **RTK, modelo de comportamiento (fase 4): supuestos salvo donde se indica** | `receiver.rtk.*` | ver `config/default.yaml` | Se calibrarán con la grabación RTK | [`report_phase4.md`](report_phase4.md) |
-| Edad máxima de las correcciones | `rtk.max_correction_age_s` | 60 s | u-blox CFG-NAVSPG-CONSTR_DGNSSTO (valor por defecto) | Define cuándo se cae a SPP en un corte |
-| Mantener fixed / float sin correcciones | `rtk.fixed_hold_s`, `float_max_age_s` | 10 s / 30 s | SUPUESTO | Comportamiento en túneles |
-| Tiempo hasta float / fixed y su dependencia de la distancia | `time_to_float_s`, `time_to_fix_s`, `fix_time_baseline_km` | 2 s / 10 s / 10 km | SUPUESTO (u-blox anuncia convergencia de segundos) | Primer fix: 13 s a 1 km, 47 s a 35 km |
+| **RTK, modelo de comportamiento (fases 4 y 6): CALIBRADO donde se indica, con las grabaciones del 2026-12-22** | `receiver.rtk.*` | ver `gnss_sim_core/config.py` | 4 grabaciones ZED-F9P, NTRIP de MAD1 a 17,9 km | [`report_phase6.md`](report_phase6.md) |
+| Edad máxima de las correcciones | `rtk.max_correction_age_s` | 60 s | u-blox CFG-NAVSPG-CONSTR_DGNSSTO; CONFIRMADO: el fix cae a SPP con edad 60 s | Define cuándo se cae a SPP en un corte |
+| Arranque de las correcciones | `rtk.corrections_startup_s` | 2,5 s | CALIBRADO: primera corrección → DGNSS en 2,6 y 2,55 s | — |
+| Mantener fixed sin correcciones | `rtk.fixed_hold_s`, `hold_sigma_rate_m_s` | 60 s, 1 mm/s | CALIBRADO: fix mantenido 59,6 s (y ≥ 40 s) con error ≤ 6 cm; hAcc crece 0,7–1,8 mm/s | Comportamiento en túneles |
+| Mantener float sin correcciones | `rtk.float_max_age_s` | 30 s | SUPUESTO (no observado) | — |
+| Tiempo hasta float / fixed | `time_to_float_s`, `time_to_fix_s`, `time_to_fix_spread`, `fix_time_baseline_km` | 1 s / 12 s / 0,25 / 10 km | CALIBRADO a 17,9 km (float 0–1 s tras DGNSS; fix tras 41 y 28 s de float); la dependencia con la distancia sigue SUPUESTA | Primer fix a 17,9 km: ~37 s desde la primera corrección |
 | Distancia máxima para fijar | `max_fix_baseline_km` | 35 km | SUPUESTO | Sin fix a 50 km |
-| Error en fixed | `sigma_fixed_m`, `ppm_fixed`, `vertical_factor` | 0,01 m + 1 ppm, ×1,5 | Datasheet del ZED-F9P | — |
-| Error en float | `sigma_float_start_m`, `sigma_float_floor_m`, `ppm_float`, `float_convergence_s` | 1,0 / 0,3 m, 5 ppm, 60 s | SUPUESTO | — |
-| Satélites mínimos (portadora limpia común con la base) | `min_sats_float`, `min_sats_fix` | 5 / 6 | SUPUESTO | — |
+| Error en fixed | `sigma_fixed_m`, `ppm_fixed`, `vertical_factor` | 0,01 m + 1 ppm, ×1,5 | Datasheet del ZED-F9P (repetibilidad medida: 1–2 cm; el error absoluto no se puede medir sin una verdad independiente) | — |
+| Error en float | `float_code_weight_start`, `float_code_weight_end`, `float_convergence_s`, `sigma_float_floor_m`, `ppm_float` | 1 → 0,2 con 30 s, 0,1 m + 3 ppm | CALIBRADO con un caso abierto (H 0,2 m; V de 2,4 a 0,6 m en 40 s) y uno junto a la entrada (deriva de 5 m) | Float a metros junto a edificios |
+| Salida de RTK | `release_tau_s` | 12 s | CALIBRADO: tras caducar, el error crece de 3 cm al sesgo SPP (~1,2 m) con τ 12–15 s | Continuidad de la salida |
+| Satélites mínimos (portadora limpia común con la base) | `min_sats_float`, `min_sats_fix`, `min_sats_fix_hold` | 5 / 11 / 6 | CALIBRADO `min_sats_fix` (sin fix con 8–10 en 115 s, fix con 14) y `min_sats_fix_hold` ≤ 10 (fix mantenido con 10); `min_sats_float` SUPUESTO | — |
 | Fijado erróneo con NLOS | `p_wrong_fix_per_nlos`, `wrong_fix_offset_m` | 0,1 / 0,25 m | SUPUESTO | Domina el error en fixed de gi1 (25 cm) |
 | Decorrelación DGNSS con la distancia | `atmosphere_decorrelation_km`, `orbit_decorrelation_km`, `base_noise_m` | 50 / 2000 km / 0,3 m | SUPUESTO | — |
 | Calidad de la base (caster) | `code_sigma_m`, `phase_sigma_m`, `position_error_m`, `rate_hz`, `latency_s`, `drop_probability` | 0,3 m, 3 mm, 0, 1 Hz, 0, 0 | Parámetros del escenario | El error de posición se traslada entero a la solución |
-| Enlace por internet | `latency_mean_s`, `latency_jitter_s`, `loss_probability`, `outage_polygons`, `indoor_outage`, `outage_windows` | 0,3 s, 0,1 s, 1 %, —, sí, — | Parámetros del escenario | — |
+| Enlace por internet | `latency_mean_s`, `latency_jitter_s`, `loss_probability`, `outage_polygons`, `indoor_outage`, `outage_windows` | 0,3 s, 0,1 s, 1 %, —, sí, — | Parámetros del escenario; en `urjc.yaml`, `indoor_outage: false` (MEDIDO: las correcciones del robot llegaron dentro del edificio 3, edad ≤ 3 s) | — |
 | Enlace por radio | `freq_mhz`, `tx_power_dbm`, `tx_gain_dbi`, `rx_gain_dbi`, `path_loss_exponent`, `sensitivity_dbm`, `shadowing_db`, `base_antenna_height_m` | 868 MHz, 27 dBm, 2 / 2 dBi, 2,7, −110 dBm, 4 dB, 2 m | Parámetros del módem | Ver los escenarios de radio |
 | L2 en el GSV del emulador | `l2_cn0_offset_db` (perfil del emulador) | −4 dB | SUPUESTO | Solo afecta a lo que se ve en el NMEA |
 | Residuo ionosférico (ZED-F9P bifrecuencia) | `receiver.atmosphere.iono_residual_fraction` en `config/urjc.yaml` | 0,05 | SUPUESTO: la bifrecuencia elimina el primer orden | Ver la sección 7 de `report_phase4.md` |

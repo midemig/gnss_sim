@@ -4,7 +4,7 @@ export PYTHONPATH := $(CURDIR)/gnss_sim_core:$(CURDIR)/gnss_sim_tools:$(PYTHONPA
 URJC_WORLD ?= $(HOME)/inout_ws/src/urjc_campus_world
 BAGS ?= $(HOME)/bagfiles
 
-.PHONY: all test synthetic validate phase1 phase2 phase3 rtk driver_ws sensitivity sensitivity2 sensitivity3 render scene scene_v2 extract ros clean
+.PHONY: all test synthetic validate phase1 phase2 phase3 rtk rtk_validation extract_rtk driver_ws sensitivity sensitivity2 sensitivity3 render scene scene_v2 extract ros clean
 
 all: test validate
 
@@ -29,6 +29,12 @@ rtk:
 	$(PYTHON) -m gnss_sim_tools.rtk_scenarios --out out/rtk
 	cp out/rtk/figures/*.png docs/figures/
 	cp out/rtk/metrics.md docs/phase4_rtk_metrics.md
+
+# RTK behaviour model vs the ZED-F9P recordings of 2026-12-22 (NTRIP from MAD1 on/off; data/urjc/rtk)
+rtk_validation:
+	$(PYTHON) -m gnss_sim_tools.rtk_validation --out out/rtk_validation
+	cp out/rtk_validation/figures/*.png docs/figures/
+	cp out/rtk_validation/metrics.md docs/phase6_rtk_validation_metrics.md
 
 # the robot's GNSS stack (summitXL: ublox driver, ntrip_client, robot_bringup) built next to gnss_sim_ros
 SUMMITXL ?= $(HOME)/Easynav/src/summitXL
@@ -78,6 +84,11 @@ extract:
 	$(PYTHON) -m gnss_sim_tools.extract $(BAGS)/gps_inout_1 data/urjc/gi1_gnss.npz
 	$(PYTHON) -m gnss_sim_tools.extract $(BAGS)/gps_inout_2 data/urjc/gi2_gnss.npz
 	$(PYTHON) -m gnss_sim_tools.extract $(BAGS)/gps_inout_bridge_1 data/urjc/gb1_gnss.npz
+
+RTK_BAGS ?= /mnt/disco/ClaudeData
+extract_rtk:
+	for b in 121547 122155 123022 123248; do \
+	  $(PYTHON) -m gnss_sim_tools.extract_rtk $(RTK_BAGS)/summit_20261222_$$b data/urjc/rtk/rtk_$$b.npz; done
 
 ros:
 	cd ../.. && colcon build --packages-select gnss_sim_ros --symlink-install

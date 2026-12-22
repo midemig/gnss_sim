@@ -6,9 +6,11 @@ specular reflections (NLOS bias and code multipath through a numerical early-min
 pattern, Fresnel coefficients (ITU-R P.2040) and penetration/foliage losses; atmospheric residuals; and the receiver's
 weighted least squares fix with the covariance it would report, next to the true error.
 
-Status: **phases 1-4 done**: geometry and visibility, signal and receiver physics, receiver navigation filter,
-ZED-F9P emulation with the real driver + NTRIP + correction links + RTK (behaviour model); validated against real
-u-blox ZED-F9P recordings of an indoor/outdoor robot (RTK not yet: no recording with corrections).
+Status: **phases 1-6 done**: geometry and visibility, signal and receiver physics, receiver navigation filter,
+ZED-F9P emulation with the real driver + NTRIP + correction links + RTK (behaviour model), session atmosphere and
+real orbit/clock errors; validated against real u-blox ZED-F9P recordings of an indoor/outdoor robot, the RTK
+behaviour calibrated on recordings with NTRIP corrections switched on and off ([`docs/report_phase6.md`](docs/report_phase6.md),
+`make rtk_validation`).
 Reports (Spanish): [`docs/report_phase1.md`](docs/report_phase1.md), [`docs/report_phase2.md`](docs/report_phase2.md),
 [`docs/report_phase3.md`](docs/report_phase3.md), [`docs/report_phase4.md`](docs/report_phase4.md);
 calibratable parameters: [`docs/parameters.md`](docs/parameters.md); status: [`docs/PROGRESS.md`](docs/PROGRESS.md).

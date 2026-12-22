@@ -1,6 +1,6 @@
 # Avances, instrucciones y estado
 
-## Estado (2026-12-16)
+## Estado (2026-12-22)
 
 - [x] Fase 1: geometría de satélites, visibilidad y atmósfera. Informe en [`report_phase1.md`](report_phase1.md).
 - [x] Revisión de la fase 1. Respuestas: sí a la pérdida por material, sí a ITU-R P.833 por defecto, alturas a
@@ -27,6 +27,14 @@
       `session` y `corrections` que leen los nodos. Radio por rayos sobre la escena (`gnss_sim_core/radio.py`:
       oclusión, suelo y un rebote en fachadas; sin calibrar, sin difracción). Fechas futuras con órbitas repetidas.
       Sin verificar en un navegador real (no hay ninguno en la máquina): el JavaScript se prueba con el motor de Qt.
+- [x] Nodo `gnss_sim_node` con entrada de odometría (`pose_source: odometry`, p. ej. el ground truth de Gazebo) y
+      `seed`; `inout_sim` `campus_summit.launch.py gnss_sim:=true` lo lanza en vivo (2026-12-21).
+- [x] Fase 6 (2026-12-22): modelo RTK calibrado con 4 grabaciones del ZED-F9P con NTRIP de MAD1 (17,9 km) activado
+      y desactivado. Arranque de las correcciones, fix mantenido hasta que caducan (60 s), más portadoras para fijar
+      que para mantener, float ligado al error de código, salida de RTK continua; MAD1 e internet sin corte en
+      interior en `urjc.yaml`. Informe en [`report_phase6.md`](report_phase6.md). Hallazgo: el marco del mundo está
+      desplazado ~3 m en la fachada norte del edificio 3 y el terreno tiene errores de ±1 m (propuesta:
+      re-georreferenciar con las posiciones RTK).
 - [ ] Pendiente:
   - GNSS en interior: modelo de señal débil o NLOS (el real sigue ~14 satélites a ~15 dB-Hz; el simulado ~4). No
     es por el número de plantas, comprobado;
@@ -114,12 +122,13 @@ El nodo ROS necesita el core y las dependencias de pip en el PYTHONPATH (ver REA
 | `urjc/frames.yaml` | `old2new` y `map2world` congelados | `urjc_campus_world/tools/building_3_scan/common.py` |
 | `urjc/urjc_scene.npz` | escena v1 del mundo `urjc_campus_scan.world` (311 596 triángulos, float32) | `make scene` |
 | `urjc/urjc_scene_v2.npz`, `urjc_scene_v2_ndsmveg.npz` | escena v2 (Catastro + IGN MDSn), con copas Gazebo o vegetación MDSn | `make scene_v2` |
+| `urjc/rtk/rtk_<bag>.npz` | RTK de las grabaciones del 2026-12-22: NAV-PVT, NAV-RELPOSNED, NAV-SAT, RXM-RTCM, RTCM recibido, GGA, odometría, IMU | `make extract_rtk` desde `/mnt/disco/ClaudeData` |
 | `urjc/sources/` | partes de edificio de Catastro (GML) y MDSn de edificios y vegetación (GeoTIFF) | Catastro INSPIRE WFS, IGN WCS |
 
 ## Pendientes y notas
 
-- El receptor no graba RXM-RAWX ni NAV-SAT. Para próximas grabaciones conviene activarlos (pseudorangos y
-  flags por satélite).
+- Desde el 2026-12-22 el receptor graba NAV-SAT (cada ~20 s), pero no RXM-RAWX. Para próximas grabaciones conviene
+  NAV-SAT a 1 Hz y RXM-RAWX (pseudorangos y fase por satélite).
 - El mundo `urjc_campus_scan` y su generador están en el fork público `midemig/urjc_campus_world`, rama
   `building-3-scan`. Los gemelos de ruta y el launch del Summit están en `midemig/inout_sim`, rama
   `campus-scan-world`. `data/urjc/urjc_scene.npz` sigue siendo la copia que hace reproducible la validación sin
