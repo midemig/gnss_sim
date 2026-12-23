@@ -10,9 +10,12 @@ north-east, MSM5 GPS/GLONASS/Galileo/BeiDou at 1 Hz; the rover uses GPS + GLONAS
   123022  static near the north facade, NTRIP switched off
   123248  static near the east door, NTRIP switched on (never fixes)
 
-Truth: static bags, the mean of the RTK fixed epochs (bag 123248 never fixes: the median of its float epochs, about
-0.5 m); the loop, wheel speed and the integrated gyro anchored on its two RTK fixed segments (yaw, gyro bias and
-speed scale fitted on both; the residual at the second anchor spread linearly in time), 1-2 m in between.
+Frames: the receiver's RTK, float and DGNSS positions are in the base's datum (ETRS89) and are converted to ITRF2020
+(its SPP ones already are); all go to the world with the world's georeference (config origin with rotation,
+georef_rtk.py). Truth: static bags, the mean of the RTK fixed epochs; 123248 never fixes: the lidar localization of
+its scans on the campus map (ICP, fitness 0.9, georef_rtk.py); the loop, wheel speed and the integrated gyro
+anchored on its two RTK fixed segments (yaw, gyro bias and speed scale fitted on both; the residual at the second
+anchor spread linearly in time), 1-2 m in between.
 
 The simulator runs the ZED-F9P emulator (the code of the ROS ublox_emulator) at the real antenna positions and UTC
 epochs, with the simulated base at the real station's ARP (from its RTCM 1006) and the corrections delivered at the
@@ -26,9 +29,11 @@ import os
 
 import numpy as np
 import pymap3d as pm
+from gnss_sim_core.datum import decimal_year, etrs89_to_itrf
 
 from gnss_sim_core.basestation import BaseStation
 from gnss_sim_core.config import load_config
+from gnss_sim_core.frames import LocalFrame
 from gnss_sim_core.raycast import make_backend
 from gnss_sim_core.receiver_emulator import ZedF9pEmulator
 from gnss_sim_core.scene import Scene
@@ -38,15 +43,15 @@ from . import phase1, urjc
 
 REPO = urjc.REPO
 DATA = os.path.join(REPO, 'data', 'urjc', 'rtk')
-ORIGIN = (40.283644, -3.821479, 730.25)        # world frame (scene) origin, ellipsoidal height
+LIDAR_TRUTH = {'123248': (12.693, 57.394)}     # antenna in the world from the lidar localization (ICP, 15 scans)
 ANTENNA_HEIGHT = 0.383                         # base_footprint -> gps_link of the robot (its /tf_static)
 # (case, bag, label, shift of the RTK position in the scene [m]). 123022 stood in the open (its zenith satellites at
-# 42-47 dB-Hz, the southern ones attenuated) about 1 m north of the north facade, but both scenes have roof up to
-# 2.75-3 m north of its RTK position (the scene frame is off there, report_phase6.md): the case is run at the RTK
-# position and at the first point with an open zenith in the scene, 3.5 m north.
+# 42-47 dB-Hz, the southern ones attenuated) about 1 m north of the north facade, but the scenes have roof up to
+# 0.75 m north of its RTK position in the world (the lidar map is ~1 m off there, a local distortion that the rigid
+# georeference does not remove, report_phase6.md): the case is run there and 1 m north, at the first open zenith.
 BAGS = [('121547', '121547', 'parado, NTRIP on/off', (0.0, 0.0)), ('122155', '122155', 'vuelta in/out', (0.0, 0.0)),
         ('123022', '123022', 'pared, NTRIP off', (0.0, 0.0)),
-        ('123022n', '123022', 'pared, NTRIP off (3.5 m al norte: cenit abierto en la escena)', (0.0, 3.5)),
+        ('123022n', '123022', 'pared, NTRIP off (1 m al norte: cenit abierto en la escena)', (0.0, 1.0)),
         ('123248', '123248', 'entrada, NTRIP on', (0.0, 0.0))]
 STATE = {0: 'SPP', 1: 'DGNSS', 2: 'float', 3: 'fixed'}
 
@@ -60,8 +65,13 @@ def real_states(p):
     return np.where(p[:, 13] == 2, 3, np.where(p[:, 13] == 1, 2, np.where(p[:, 14] == 1, 1, 0))).astype(int)
 
 
-def to_world(p):
-    return np.c_[pm.geodetic2enu(p[:, 3], p[:, 4], p[:, 5], *ORIGIN)]
+def to_world(p, frame):
+    """NAV-PVT positions -> world: the differential ones (base datum ETRS89) converted to ITRF2020 first."""
+    lat, lon, h = p[:, 3].copy(), p[:, 4].copy(), p[:, 5].copy()
+    diff = real_states(p) >= 1
+    if diff.any():
+        lat[diff], lon[diff], h[diff] = etrs89_to_itrf(lat[diff], lon[diff], h[diff], decimal_year(p[0, 1]))
+    return frame.geodetic2enu(lat, lon, h)
 
 
 def loop_truth(d, e, st):
@@ -109,31 +119,32 @@ def loop_truth(d, e, st):
                    rms_anchors_m=float(best[0]), residual_second_anchor_m=float(np.hypot(*end)))
 
 
-def truth(bag, d):
-    """antenna truth in the RTK frame: xy, z (nan where unknown) and how it was obtained."""
+def truth(bag, d, frame):
+    """antenna truth in the world: xy, z (nan where unknown) and how it was obtained."""
     p = d['pvt']
     st = real_states(p)
-    e = to_world(p)
+    e = to_world(p, frame)
     info = {}
     z = np.full(len(p), np.nan)
     if bag == '122155':
         xy, info = loop_truth(d, e, st)
+    elif bag in LIDAR_TRUTH:
+        info['truth_from'] = 'lidar localization on the campus map'
+        xy = np.tile(LIDAR_TRUTH[bag], (len(p), 1))
     else:
-        ref = st == 3 if np.any(st == 3) else st == 2
-        info['truth_from'] = 'RTK fixed mean' if np.any(st == 3) else 'median of RTK float (+-0.5 m)'
-        xy = np.tile(np.median(e[ref, :2], axis=0), (len(p), 1))
-        if np.any(st == 3):
-            z[:] = np.median(e[st == 3, 2])
+        info['truth_from'] = 'RTK fixed mean'
+        xy = np.tile(np.median(e[st == 3, :2], axis=0), (len(p), 1))
+        z[:] = np.median(e[st == 3, 2])
     return xy, z, info
 
 
-def scene_heights(bags, scene, backend):
+def scene_heights(bags, scene, backend, frame):
     """RTK antenna height minus the scene's ground + the robot's antenna height (the scene's vertical error)."""
     out = {}
     for b in bags:
         d = load(b)
         st = real_states(d['pvt'])
-        e = to_world(d['pvt'])[st == 3]
+        e = to_world(d['pvt'], frame)[st == 3]
         xy = np.median(e[:, :2], axis=0)[None]
         out[b] = float(np.median(e[:, 2]) - phase1.ground_height(backend, scene, xy)[0] - ANTENNA_HEIGHT)
     return out
@@ -150,9 +161,10 @@ def simulate(cfg, scene, backend, d, rx, zg, seed):
                          backend=backend)
     emu.gnss_enabled.update({2: False, 3: False})        # the robot's rover.yaml: GPS, SBAS, QZSS, GLONASS
     arp = d['arp'][0]
-    lat, lon, h = pm.ecef2geodetic(*arp[2:])
+    lat, lon, h = pm.ecef2geodetic(*arp[2:])             # ETRS89 (the 1006 of MAD1): compared in ITRF, so the
     base = BaseStation(GnssSimulator(dict(cfg, constellations=['G', 'R'])), lat, lon, h, station_id=int(arp[1]),
-                       seed=seed)
+                       seed=seed, datum='ETRS89', t_unix=p[0, 1])   # base is placed at its ITRF position ...
+    base.pos_err = np.zeros(3)                           # ... and broadcasts it (no datum offset in the output)
     emu.base_offset_enu = np.zeros(3)
     emu.base_code_sigma_m = base.code_sigma
     utc_of_rt = np.median(p[:, 1] - p[:, 0])              # receiver UTC - bag log time
@@ -176,9 +188,9 @@ def simulate(cfg, scene, backend, d, rx, zg, seed):
                                  ('age', float), ('clean', int), ('used', int)])
 
 
-def real_series(d, xy, z):
+def real_series(d, xy, z, frame):
     p = d['pvt']
-    e = to_world(p)
+    e = to_world(p, frame)
     rx = np.c_[xy, z]
     g = d['gga']
     age = np.interp(p[:, 0], g[:, 0], np.nan_to_num(g[:, 5], nan=-1.0))
@@ -239,22 +251,23 @@ def main(argv=None):
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     cfg = load_config(a.config)
+    frame = LocalFrame.from_origin(cfg['origin'])
     scene = Scene.load_npz(a.scene)
     be = make_backend(scene)
-    res = dict(rtk_antenna_minus_scene_ground_plus_antenna_m=scene_heights(['121547', '123022'], scene, be))
+    res = dict(rtk_antenna_minus_scene_ground_plus_antenna_m=scene_heights(['121547', '123022'], scene, be, frame))
     series = {}
     for case, bag, label, shift in BAGS:
         if case not in a.bags and bag not in a.bags:
             continue
         d = load(bag)
-        xy, z, info = truth(bag, d)
+        xy, z, info = truth(bag, d, frame)
         sxy = xy + np.asarray(shift)                      # position in the scene
         zg = phase1.ground_height(be, scene, sxy)
         rx = np.c_[sxy, zg + ANTENNA_HEIGHT]
         inside = roofed(be, rx)
         utc_of_rt = np.median(d['pvt'][:, 1] - d['pvt'][:, 0])
         corr_t = np.sort(d['rtcm'][:, 0] + utc_of_rt)
-        real = real_series(d, xy, z)
+        real = real_series(d, xy, z, frame)
         r = dict(label=label, truth=info, shift_m=list(shift), baseline_km=float(np.median(d['relpos'][:, 5]) / 1e3),
                  roofed_fraction=float(inside.mean()), real=dict(summary(real, inside), **events(real, corr_t)),
                  sim=[])

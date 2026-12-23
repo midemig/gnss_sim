@@ -1,13 +1,16 @@
 """Simulated GNSS reference station: observations at a fixed position and their RTCM3 encoding (1005, 1230, MSM4).
 
 Quality parameters: code_sigma_m / phase_sigma_m (observation noise), position_error_m (the broadcast 1005 position
-is off by this in a fixed random direction), elevation_mask_deg. The base is assumed in open sky (no scene)."""
+is off by this in a fixed random direction), elevation_mask_deg. The base is assumed in open sky (no scene).
+datum: the datum of lat/lon/h, which are the coordinates the base broadcasts. 'ETRS89' (a European network station)
+puts the true base at their ITRF position (datum.py), so that the broadcast position is off by the datum difference
+and the rover's RTK/DGNSS solution comes out in ETRS89, as a real one does."""
 import numpy as np
 
 from . import rtcm
 from .atmosphere import klobuchar, tropo_slant
 from .constants import C
-from .frames import az_el
+from .datum import true_position
 from .timeconv import day_of_year, gps_to_week_tow, unix_to_gps
 
 F_L2_RATIO = 1227.6 / 1575.42
@@ -15,9 +18,11 @@ F_L2_RATIO = 1227.6 / 1575.42
 
 class BaseStation:
     def __init__(self, sim, lat, lon, h, station_id=1, constellations=('G', 'R'), code_sigma_m=0.3,
-                 phase_sigma_m=0.003, position_error_m=0.0, elevation_mask_deg=10.0, seed=0):
+                 phase_sigma_m=0.003, position_error_m=0.0, elevation_mask_deg=10.0, seed=0, datum='ITRF',
+                 t_unix=None):
         self.sim = sim
-        self.ecef = sim.frame.enu2ecef(sim.frame.geodetic2enu(lat, lon, h))
+        broadcast = sim.frame.enu2ecef(sim.frame.geodetic2enu(lat, lon, h))
+        self.ecef = sim.frame.enu2ecef(sim.frame.geodetic2enu(*true_position(lat, lon, h, datum, t_unix)))
         self.enu = sim.frame.ecef2enu(self.ecef)
         self.id = station_id
         self.systems = tuple(constellations)
@@ -25,7 +30,7 @@ class BaseStation:
         self.mask = elevation_mask_deg
         self.rng = np.random.default_rng([int(seed), 5])
         d = self.rng.normal(0, 1, 3)
-        self.pos_err = d / np.linalg.norm(d) * position_error_m
+        self.pos_err = d / np.linalg.norm(d) * position_error_m + (broadcast - self.ecef)
         self.amb = {}
 
     def observations(self, t_unix):
@@ -35,7 +40,7 @@ class BaseStation:
         sat, clk = sim.eph.at_reception(t_gps, self.ecef, list(sim.prns))
         ok = np.all(np.isfinite(sat), axis=1)
         u = sim.frame.directions(self.enu, sat[ok])
-        az, el = az_el(u)
+        az, el = sim.frame.az_el(u)
         lat, lon, h = sim.frame.enu2geodetic(self.enu)
         _, tow = gps_to_week_tow(t_gps)
         klob = sim.klob

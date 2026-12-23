@@ -8,7 +8,7 @@ from .config import load_config
 from .constants import carrier_frequency
 from .dop import dop
 from .ephemeris import Ephemerides
-from .frames import LocalFrame, az_el
+from .frames import LocalFrame
 from .raycast import make_backend
 from .rinex import NavData
 from .timeconv import day_of_year, gps_to_week_tow, unix_to_gps
@@ -52,7 +52,7 @@ class GnssSimulator:
     def __init__(self, cfg=None, scene=None, nav=None, backend=None):
         self.cfg = cfg if isinstance(cfg, dict) else load_config(cfg)
         c = self.cfg
-        self.frame = LocalFrame(c['origin']['lat'], c['origin']['lon'], c['origin']['h'])
+        self.frame = LocalFrame.from_origin(c['origin'])
         rin = c['ephemeris'].get('rinex')
         self.auto_eph = None
         if nav is None and (not rin or rin == 'auto'):
@@ -124,7 +124,7 @@ class GnssSimulator:
         ok = np.all(np.isfinite(sat), axis=1)
         prns, sys, freq = self.prns[ok], self.systems[ok], self.freq[ok]
         u = self.directions(rx, sat[ok])
-        az, el = az_el(u)
+        az, el = self.frame.az_el(u)
         mask = c['visibility']['min_elevation_deg']
         n = len(prns)
         if self.backend is not None:
@@ -184,7 +184,7 @@ class GnssSimulator:
         P = np.c_[X.ravel(), Y.ravel(), Z.ravel()]
         # one direction set for the whole grid (the satellites are ~2e7 m away: < 1e-3 deg over a campus)
         u = self.directions(P.mean(0), sat[ok])
-        az, el = az_el(u)
+        az, el = self.frame.az_el(u)
         S = len(u)
         rx = np.repeat(P, S, 0)
         dirs = np.tile(u, (len(P), 1))

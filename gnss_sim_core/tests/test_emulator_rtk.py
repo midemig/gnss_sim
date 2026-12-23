@@ -142,3 +142,16 @@ def test_internet_link_windows_and_indoor():
     assert lk.decide(0.0, np.array([20.0, 0, 1]))[0]
     assert not lk.decide(15.0, np.array([20.0, 0, 1]))[0]
     assert not lk.decide(30.0, np.array([0.0, 0, 1]))[0]          # under the roof
+
+
+def test_etrs89_base_puts_the_rtk_solution_in_etrs89():
+    pytest.importorskip('pyproj')
+    cfg = _cfg()
+    sim = GnssSimulator(dict(cfg, constellations=['G', 'R']))
+    t = 1797938148.0                                         # 2026-12-22
+    itrf = BaseStation(sim, 40.4072447, -3.686131, 724.477, t_unix=t)
+    etrs = BaseStation(sim, 40.4072447, -3.686131, 724.477, datum='ETRS89', t_unix=t)
+    d = sim.frame.ecef2enu(etrs.ecef) - sim.frame.ecef2enu(itrf.ecef)      # the true base moves ~0.98 m north-east
+    assert d[0] == pytest.approx(0.69, abs=0.05) and d[1] == pytest.approx(0.69, abs=0.05)
+    off = etrs.pos_err @ sim.frame.R.T                     # broadcast - true: the rover output shifts by it
+    assert np.allclose(off[:2], -d[:2], atol=1e-3) and np.allclose(itrf.pos_err, 0.0)

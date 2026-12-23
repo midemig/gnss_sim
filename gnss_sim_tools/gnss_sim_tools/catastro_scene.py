@@ -8,9 +8,11 @@ Sources (cached in data/urjc/sources/, --fetch downloads them again):
 - Heights above ground: IGN normalised digital surface models (MDSn, 2.5 m, integer metres, ETRS89 / UTM 30N),
   WCS https://wcs-mds.idee.es/mds, coverages mdsn_e025 (buildings) and mdsn_v025 (vegetation).
 Construction:
-- Catastro footprints shifted to the map frame (ETRS89 is fixed to the Eurasian plate and drifts ~2.5 cm/yr from
-  ITRF/WGS84: the shift is estimated by aligning the footprints with the walls of the lidar scan of building 3) and
-  moved to the world frame (map2world);
+- Catastro footprints (ETRS89 / UTM 30N) moved to the world frame with its georeference (inverse UTM, ETRF2000 ->
+  ITRF2020, the world's LocalFrame with its rotation: urjc.etrs89_utm_to_world). Until 2026-12-23 they went through
+  "UTM minus utm_origin" + map2world, which missed the 1.37 deg rotation and ~3 m offset of the lidar map's
+  georeference, and needed a shift of (-0.6, +3.2) m; the residual shift that aligns them with the walls of the
+  lidar scan of building 3 is still estimated and applied (now a few decimetres);
 - each part extruded from the ground to its height: median of the MDSn building pixels inside it, or floors x the
   storey height when there are fewer than min_pixels (storey height = the median ratio over the parts that have
   both); one horizontal slab per storey (floors - 1), so that a ray from the ground floor crosses every slab;
@@ -95,7 +97,6 @@ def build(vegetation="gazebo", storey=None, min_pixels=6, crown_base_fraction=0.
     """overrides: {part id suffix (e.g. 'part31'): {'floors': n, 'height_m': h}} for parts the cadastre gets wrong."""
     overrides = overrides or {}
     fr = urjc.frames()
-    O = np.array(fr['utm_origin'])
     parts = read_parts(os.path.join(SRC, 'catastro_buildingparts.gml'))
     v1 = Scene.load_npz(base_scene or os.path.join(urjc.DATA, 'urjc_scene.npz'))
     # lidar walls of building 3 (vertical concrete faces of the v1 scene in its footprint) in the world frame
@@ -103,13 +104,13 @@ def build(vegetation="gazebo", storey=None, min_pixels=6, crown_base_fraction=0.
     c = v1.triangles().mean(1)
     wall = (np.abs(nrm[:, 2]) < 0.2) & (v1.materials == CONCRETE) & (c[:, 2] > 1.0) & (c[:, 2] < 6.0) & \
         (np.abs(c[:, 0]) < 40) & (c[:, 1] > -15) & (c[:, 1] < 80)
-    world = [urjc.map2world_xy(p['xy'] - O, fr) for p in parts]
+    world = [urjc.etrs89_utm_to_world(p['xy'][:, 0], p['xy'][:, 1], fr) for p in parts]
     near = [w for w in world if np.all(np.abs(w[:, 0]) < 60) and np.all((w[:, 1] > -20) & (w[:, 1] < 90))]
     shift, cost, cost0 = estimate_shift(near, c[wall, :2])
     info = dict(shift_world_m=shift.tolist(), chamfer_after_m=cost, chamfer_before_m=cost0)
     e_b, ee, nn = read_raster(os.path.join(SRC, 'mdsn_e025.tif'))
     EE, NN = np.meshgrid(ee, nn)
-    pix_w = urjc.map2world_xy(np.c_[EE.ravel(), NN.ravel()] - O, fr) + shift
+    pix_w = urjc.etrs89_utm_to_world(EE.ravel(), NN.ravel(), fr) + shift
     hb = e_b.ravel()
     # ground height (world) from the v1 ground meshes
     from gnss_sim_core.raycast import make_backend

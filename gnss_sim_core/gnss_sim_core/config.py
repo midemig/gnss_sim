@@ -50,6 +50,7 @@ DEFAULTS = {
             'placement': 'custom', 'station': None,
             'lat': 40.2889, 'lon': -3.8195, 'h': 735.0,          # ~600 m north of URJC building 3 (former default)
             'world_xy': None,                                    # placement world: [x, y] in the scene frame
+            'datum': 'ITRF',             # of lat/lon/h: ITRF | ETRS89 (network stations in Europe; datum.py)
         },
         # the reference station (basestation.py): scenario parameters
         'base_station': {'station_id': 1, 'constellations': ['G', 'R'], 'code_sigma_m': 0.3, 'phase_sigma_m': 0.003,

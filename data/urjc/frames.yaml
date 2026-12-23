@@ -3,14 +3,22 @@ source: 'urjc_campus_world/tools/building_3_scan/common.py (2026-12-15): old2new
   fitted to old2new_samples.txt; map2world_xy()'
 map_frame: 'UTM 30N (WGS84) minus utm_origin; z: two_floors lower floor at 0 (old
   GT -> fixed GT by old2new)'
-world_frame: 'Gazebo urjc_campus_scan.world: ENU at spherical_coordinates (lat, lon),
-  heading 0'
+world_frame: 'Gazebo urjc_campus_scan.world, the frame of the lidar map. Georeference (2026-12-23,
+  gnss_sim_tools.georef_rtk from the RTK recordings, ITRF2020): its (0, 0) at world_latlon, axes rotated
+  world_rotation_deg from ENU (frames.LocalFrame). The map frame is the lidar map frame: map2world is exact
+  between map and world, but the map frame is NOT UTM minus utm_origin (it inherits the same ~1.37 deg / 2-3 m
+  error of the single-point GNSS anchors of its pose graph)'
 utm_origin:
 - 430170.0
 - 4459530.0
 world_latlon:
+- 40.28363402
+- -3.82147059
+world_rotation_deg: 1.3663
+world_latlon_old:
 - 40.283644
 - -3.821479
+world_h_old: 730.25
 world_elevation_sdf: 679.31
 old2new_cxy:
 - - -1.4868642848527974e-05

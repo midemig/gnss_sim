@@ -35,6 +35,10 @@
       interior en `urjc.yaml`. Informe en [`report_phase6.md`](report_phase6.md). Hallazgo: el marco del mundo está
       desplazado ~3 m en la fachada norte del edificio 3 y el terreno tiene errores de ±1 m (propuesta:
       re-georreferenciar con las posiciones RTK).
+- [x] Georreferencia del mundo corregida con RTK (2026-12-23, informe de la fase 6 §5): el mundo y el mapa LiDAR
+      estaban girados 1,37° y desplazados 2–3 m. Origen nuevo con giro en `urjc.yaml`, `frames.yaml`, el mundo de
+      Gazebo y el emulador antiguo de `inout_sim`. Escena v2 regenerada. Datum ETRS89 de la base. Consecuencia: el
+      error real en exterior del 13-nov es de ~2,4 m (sesgo de sesión), no de 0,8 m; el simulador no lo genera.
 - [ ] Pendiente:
   - GNSS en interior: modelo de señal débil o NLOS (el real sigue ~14 satélites a ~15 dB-Hz; el simulado ~4). No
     es por el número de plantas, comprobado;

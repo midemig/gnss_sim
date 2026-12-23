@@ -34,6 +34,29 @@ def map2world_xy(xy, fr=None):
     return np.c_[c * d[:, 0] - s * d[:, 1], s * d[:, 0] + c * d[:, 1]]
 
 
+WORLD_EPOCH = 2026.97          # ITRF2020 epoch of the world's georeference (the RTK recordings, georef_rtk.py)
+
+
+def world_frame(fr=None):
+    """LocalFrame of the world (scene) frame: its georeference in data/urjc/frames.yaml."""
+    from gnss_sim_core.frames import LocalFrame
+    fr = fr or frames()
+    return LocalFrame(fr['world_latlon'][0], fr['world_latlon'][1], fr.get('world_h', 730.25),
+                      fr.get('world_rotation_deg', 0.0))
+
+
+def etrs89_utm_to_world(E, N, fr=None, h=730.0, epoch=WORLD_EPOCH):
+    """ETRS89 / UTM 30N (Catastro, IGN) -> world xy: inverse UTM, ETRF2000 -> ITRF2020 at epoch, world frame."""
+    if os.path.isdir('/usr/share/proj'):
+        os.environ.setdefault('PROJ_DATA', '/usr/share/proj')
+    import pyproj
+    from gnss_sim_core.datum import etrs89_to_itrf
+    utm = pyproj.Proj(proj='utm', zone=30, ellps='GRS80')
+    lon, lat = utm(np.asarray(E, float), np.asarray(N, float), inverse=True)
+    la, lo, _ = etrs89_to_itrf(lat, lon, np.full(np.shape(lat), h), epoch)
+    return world_frame(fr).geodetic2enu(la, lo, np.full(np.shape(la), h))[..., :2]
+
+
 def map_yaw_to_world(yaw, fr=None):
     fr = fr or frames()
     return yaw - fr['map2world_conv_rad']

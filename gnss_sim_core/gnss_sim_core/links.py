@@ -171,7 +171,7 @@ def make_link(cfg, frame=None, backend=None, mode=None, seed=None, **overrides):
     if mode == 'radio':
         if frame is None:
             from .frames import LocalFrame
-            frame = LocalFrame(cfg['origin']['lat'], cfg['origin']['lon'], cfg['origin']['h'])
+            frame = LocalFrame.from_origin(cfg['origin'])
         r = c['radio']
         kw = dict(base_enu=base_antenna_enu(cfg, frame), freq_mhz=r['freq_mhz'], tx_power_dbm=r['tx_power_dbm'],
                   tx_gain_dbi=r['tx_gain_dbi'], rx_gain_dbi=r['rx_gain_dbi'], path_loss_exponent=r['path_loss_exponent'],

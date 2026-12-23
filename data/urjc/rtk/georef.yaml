@@ -1,0 +1,21 @@
+description: world (Gazebo urjc_campus_scan, scene) = R(rotation) * ENU_ITRF2020(old
+  origin) + t, from lidar scans of the 2026-12-22 RTK recordings localized on the
+  campus map (georef_rtk.py)
+old_origin:
+  lat: 40.283644
+  lon: -3.821479
+  h: 730.25
+rotation_deg: 1.3663
+t_m:
+- -0.742
+- 1.091
+new_origin:
+  lat: 40.28363402
+  lon: -3.82147059
+  h: 730.25
+  rotation_deg: 1.3663
+places: 18
+residual_rms_m: 0.218
+residual_max_m: 0.592
+datum: RTK positions (ETRS89/ETRF2000 of MAD1) converted to ITRF2020 at the epoch
+  of the recording

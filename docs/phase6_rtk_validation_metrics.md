@@ -16,25 +16,25 @@ Simulado: mediana (mínimo–máximo) de 5 semillas.
 | fracción DGNSS | 0.00 | 0.0 (0.0–0.0) |
 | fracción float | 0.18 | 0.1 (0.1–0.2) |
 | fracción fix | 0.46 | 0.5 (0.5–0.6) |
-| error H SPP mediana (m) | 1.07 | 0.8 (0.6–1.3) |
-| error H DGNSS mediana (m) | 0.58 | 0.4 (0.2–0.6) |
-| error H float mediana (m) | 0.21 | 0.4 (0.2–0.7) |
+| error H SPP mediana (m) | 0.52 | 0.7 (0.7–1.1) |
+| error H DGNSS mediana (m) | 0.58 | 0.3 (0.2–0.5) |
+| error H float mediana (m) | 0.21 | 0.3 (0.2–0.5) |
 | error H fix mediana (m) | 0.01 | 0.0 (0.0–0.1) |
-| error H exterior mediana (m) | 0.16 | 0.1 (0.1–0.1) |
+| error H exterior mediana (m) | 0.17 | 0.1 (0.1–0.1) |
 
 ## 122155: vuelta in/out (línea base 17.9 km)
 
 | métrica | real | simulado |
 |---|---|---|
 | fracción SPP | 0.00 | 0.0 (0.0–0.0) |
-| fracción DGNSS | 0.42 | 0.4 (0.4–0.4) |
+| fracción DGNSS | 0.42 | 0.3 (0.3–0.3) |
 | fracción float | 0.17 | 0.2 (0.2–0.2) |
-| fracción fix | 0.41 | 0.4 (0.4–0.5) |
-| error H DGNSS mediana (m) | 26.85 | 12.0 (8.0–17.4) |
-| error H float mediana (m) | 5.21 | 11.2 (3.8–25.5) |
+| fracción fix | 0.41 | 0.5 (0.4–0.5) |
+| error H DGNSS mediana (m) | 26.89 | 9.4 (6.1–12.6) |
+| error H float mediana (m) | 5.20 | 6.1 (2.7–12.1) |
 | error H fix mediana (m) | 0.00 | 0.0 (0.0–0.0) |
-| error H interior mediana (m) | 22.37 | 11.5 (8.1–15.5) |
-| error H exterior mediana (m) | 0.00 | 0.0 (0.0–0.0) |
+| error H interior mediana (m) | 21.78 | 7.5 (5.7–10.3) |
+| error H exterior mediana (m) | 0.00 | 0.0 (0.0–0.1) |
 
 ## 123022: pared, NTRIP off (línea base 17.9 km)
 
@@ -46,10 +46,11 @@ Simulado: mediana (mínimo–máximo) de 5 semillas.
 | fracción DGNSS | 0.00 | 1.0 (1.0–1.0) |
 | fracción float | 0.00 | 0.0 (0.0–0.0) |
 | fracción fix | 1.00 | 0.0 (0.0–0.0) |
+| error H DGNSS mediana (m) | — | 1.8 (1.2–2.1) |
 | error H fix mediana (m) | 0.01 | — |
-| error H interior mediana (m) | 0.01 | — |
+| error H interior mediana (m) | 0.01 | 1.8 (1.2–2.1) |
 
-## 123022n: pared, NTRIP off (3.5 m al norte: cenit abierto en la escena) (línea base 17.9 km)
+## 123022n: pared, NTRIP off (1 m al norte: cenit abierto en la escena) (línea base 17.9 km)
 
 | métrica | real | simulado |
 |---|---|---|
@@ -72,8 +73,8 @@ Simulado: mediana (mínimo–máximo) de 5 semillas.
 | fracción DGNSS | 0.01 | 0.0 (0.0–0.0) |
 | fracción float | 0.71 | 0.7 (0.7–0.7) |
 | fracción fix | 0.00 | 0.0 (0.0–0.0) |
-| error H SPP mediana (m) | 3.30 | 3.8 (2.0–7.9) |
-| error H DGNSS mediana (m) | 1.63 | 3.3 (1.3–6.3) |
-| error H float mediana (m) | 1.04 | 0.8 (0.5–1.0) |
-| error H exterior mediana (m) | 1.59 | 1.1 (0.7–1.7) |
+| error H SPP mediana (m) | 4.48 | 9.3 (3.2–12.8) |
+| error H DGNSS mediana (m) | 5.03 | 10.3 (8.0–12.8) |
+| error H float mediana (m) | 3.43 | 3.3 (2.6–4.8) |
+| error H exterior mediana (m) | 3.92 | 3.8 (3.2–5.4) |
 

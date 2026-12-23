@@ -1,7 +1,11 @@
 # URJC campus, Summit XL recordings of 2026-11-13 (gi1, gi2, gb1). Scene frame = Gazebo world of
-# urjc_campus_scan.world (ENU at its spherical_coordinates). origin.h: ellipsoidal height of the world's z = 0,
-# estimated by gnss_sim_tools.phase1 (open-sky GNSS heights minus the model ground under the antenna).
-origin: {lat: 40.283644, lon: -3.821479, h: 730.25}
+# urjc_campus_scan.world, the frame of the campus lidar map. Its georeference (2026-12-23, gnss_sim_tools.georef_rtk,
+# data/urjc/rtk/georef.yaml): lidar scans of the RTK recordings of 2026-12-22 localized on the map vs their RTK
+# positions (ETRS89 of the base -> ITRF2020): the world is rotated 1.366 deg from ENU and its (0, 0) is the point
+# below (it was 40.283644, -3.821479 with rotation 0: 2-3 m off on the campus). origin.h: ellipsoidal height of the
+# world's z = 0, estimated by gnss_sim_tools.phase1 (unchanged: the RTK heights show local terrain errors of
+# -2..+1 m of the Gazebo ground, not a common offset).
+origin: {lat: 40.28363402, lon: -3.82147059, h: 730.25, rotation_deg: 1.3663}
 constellations: [G, R]      # what the receiver tracks (GSV: GP + GL, no Galileo/BeiDou: the robot's rover.yaml)
 # Receiver: u-blox ZED-F9P-04B-01 (ArduSimple simpleRTK2B), dual band L1/L2 (GSV signal ids 1, 5, 6 / 1, 3),
 # configured by the KumarRobotics ublox driver with summitXL robot_bringup/config/sensors/gps/rover.yaml
@@ -23,6 +27,6 @@ elevation_mask_deg: 10.0
 # station MAD1 (mountpoint MAD13M, RTCM 3.2 MSM, station id 1015, 17.9 km north-east of the campus); the ARP is the
 # one its RTCM 1006 broadcasts. The corrections kept arriving inside building 3 (no indoor outage).
 corrections:
-  base: {placement: ign_station, station: MAD13M, lat: 40.4072447, lon: -3.6861310, h: 724.477}
+  base: {placement: ign_station, station: MAD13M, lat: 40.4072447, lon: -3.6861310, h: 724.477, datum: ETRS89}
   base_station: {station_id: 1015}
   internet: {indoor_outage: false}

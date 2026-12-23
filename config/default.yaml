@@ -52,6 +52,7 @@ corrections:
     lon: -3.8195
     h: 735.0
     world_xy: null          # placement world: [x, y] in the scene frame
+    datum: ITRF             # of lat/lon/h: ITRF | ETRS89 (network stations in Europe: the rover outputs ETRS89)
   base_station: {station_id: 1, constellations: [G, R], code_sigma_m: 0.3, phase_sigma_m: 0.003,
                  position_error_m: 0.0, elevation_mask_deg: 10.0, rate_hz: 1.0, station_position_every_s: 10.0,
                  latency_s: 0.0, drop_probability: 0.0}

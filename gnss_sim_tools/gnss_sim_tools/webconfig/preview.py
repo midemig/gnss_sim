@@ -161,15 +161,17 @@ class Engine:
                                  'manuales.' % (self.stations.get('note') or 'data/ign'))
             # the sourcetable has no height: the scene origin's height is used (irrelevant for the model, which
             # only uses the baseline length)
-            b.update(station=s['mountpoint'], lat=float(s['lat']), lon=float(s['lon']), h=float(o['h']))
+            b.update(station=s['mountpoint'], lat=float(s['lat']), lon=float(s['lon']), h=float(o['h']),
+                     datum='ETRS89')            # the IGN / ERGNSS stations broadcast ETRS89
         elif place == 'world':
             xy = b.get('world_xy')
             scene = cfg['session'].get('scene')
             if not xy:
                 raise ValueError('Marque la posición de la base sobre la vista de la escena.')
             z = float(self.ground_z(self.scene(scene), [xy])[0]) if scene else 0.0
-            lat, lon, h = LocalFrame(o['lat'], o['lon'], o['h']).enu2geodetic(np.array([xy[0], xy[1], z]))
-            b.update(station=None, lat=float(lat), lon=float(lon), h=float(h), world_xy=[float(xy[0]), float(xy[1])])
+            lat, lon, h = LocalFrame.from_origin(o).enu2geodetic(np.array([xy[0], xy[1], z]))
+            b.update(station=None, lat=float(lat), lon=float(lon), h=float(h), world_xy=[float(xy[0]), float(xy[1])],
+                     datum='ITRF')              # a base of the simulation, in the scene's frame
         else:
             for k in ('lat', 'lon', 'h'):
                 if b.get(k) is None or not np.isfinite(float(b[k])):
@@ -309,7 +311,7 @@ class Engine:
     def link(self, cfg):
         """the radio link of the configuration on its scene (cached per radio parameters and base position)."""
         s = self.scene(cfg['session']['scene']) if cfg['session'].get('scene') else None
-        fr = LocalFrame(cfg['origin']['lat'], cfg['origin']['lon'], cfg['origin']['h'])
+        fr = LocalFrame.from_origin(cfg['origin'])
         c = cfg['corrections']
         key = _key(c['radio'], c['base'], cfg['origin'], cfg['materials'], cfg['session'].get('scene'))
         return self._links.cached(key, lambda: make_link(cfg, fr, s['backend'] if s else None, mode='radio')), s
@@ -370,7 +372,7 @@ class Engine:
             from math import erf
             out = dict(base_enu=[round(float(v), 2) for v in lk.base], rover_enu=[round(float(v), 2) for v in rx],
                        sensitivity_dbm=lk.sens, shadowing_db=lk.shadow, model=lk.model, models={})
-            fr = LocalFrame(cfg['origin']['lat'], cfg['origin']['lon'], cfg['origin']['h'])
+            fr = LocalFrame.from_origin(cfg['origin'])
             for model in ('rays', 'log_distance'):
                 l2 = lk if lk.model == model else make_link(cfg, fr, s['backend'] if s else None, mode='radio',
                                                             model=model)
@@ -392,7 +394,7 @@ class Engine:
     def baseline(self, cfg):
         """the base, the rover area and what the RTK behaviour model does with that baseline."""
         b = cfg['corrections']['base']
-        fr = LocalFrame(cfg['origin']['lat'], cfg['origin']['lon'], cfg['origin']['h'])
+        fr = LocalFrame.from_origin(cfg['origin'])
         rx, _ = self.rover(cfg)
         base = fr.geodetic2enu(b['lat'], b['lon'], b['h'])
         km = float(np.linalg.norm(base - rx) / 1e3)
@@ -459,7 +461,8 @@ class Engine:
                     bs, b = cor['base_station'], cor['base']
                     base = BaseStation(GnssSimulator(dict(c, constellations=list(bs['constellations']))), b['lat'],
                                        b['lon'], b['h'], bs['station_id'], bs['constellations'], bs['code_sigma_m'],
-                                       bs['phase_sigma_m'], bs['position_error_m'], bs['elevation_mask_deg'], c['seed'])
+                                       bs['phase_sigma_m'], bs['position_error_m'], bs['elevation_mask_deg'], c['seed'],
+                                       datum=b.get('datum', 'ITRF'))
                     emu.base_offset_enu = base.pos_err @ emu.sim.frame.R.T
                     emu.base_code_sigma_m = base.code_sigma
                     link = make_link(c, emu.sim.frame, s['backend'] if s else None)

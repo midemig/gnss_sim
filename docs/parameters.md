@@ -38,6 +38,8 @@ fase 1 con `make sensitivity` ([`phase1_sensitivity.md`](phase1_sensitivity.md))
 | Arranque y reinicio | `init_min_svs`, `init_max_hsigma_m`, `reset_after_bad_epochs` | 5 / 10 m / 3 | SUPUESTO | Causa la cola de arranque de gi1 |
 | Covarianza reportada | `navigation_filter.reported_covariance` | filter | Modelo de hAcc de u-blox desconocido | Muy alta en NEES (90 / 23 / 18) |
 | Máscara de validez | `navigation_filter.pacc_mask_m` | 100 m | u-blox pAcc mask (supuesto) | — |
+| **Georreferencia del mundo URJC** | `origin.lat`, `origin.lon`, `origin.rotation_deg` (`config/urjc.yaml`) | 40.28363402, −3.82147059, 1,3663° | MEDIDO (2026-12-23): barridos LiDAR de las grabaciones RTK localizados en el mapa, ITRF2020, residuo 0,22 m rms (`georef_rtk.py`, `report_phase6.md` §5) | Error real frente a verdad; antes 2–3 m |
+| Datum de la base RTK | `corrections.base.datum` | ITRF (MAD1: ETRS89) | Las estaciones de red europeas difunden ETRS89 (0,98 m de ITRF en Madrid, 2026) | Salto de ~1 m entre SPP y RTK, como el real |
 | **RTK, modelo de comportamiento (fases 4 y 6): CALIBRADO donde se indica, con las grabaciones del 2026-12-22** | `receiver.rtk.*` | ver `gnss_sim_core/config.py` | 4 grabaciones ZED-F9P, NTRIP de MAD1 a 17,9 km | [`report_phase6.md`](report_phase6.md) |
 | Edad máxima de las correcciones | `rtk.max_correction_age_s` | 60 s | u-blox CFG-NAVSPG-CONSTR_DGNSSTO; CONFIRMADO: el fix cae a SPP con edad 60 s | Define cuándo se cae a SPP en un corte |
 | Arranque de las correcciones | `rtk.corrections_startup_s` | 2,5 s | CALIBRADO: primera corrección → DGNSS en 2,6 y 2,55 s | — |

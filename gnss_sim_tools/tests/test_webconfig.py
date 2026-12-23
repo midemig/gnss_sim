@@ -72,8 +72,9 @@ def test_edited_form_round_trip(tmp_path, work):
     assert (c['source'], c['link'], c['base']['placement']) == ('radio', 'radio', 'world')
     # the base of the world: the geodetic position of the clicked point on the scene's ground
     from gnss_sim_core.frames import LocalFrame
-    fr = LocalFrame(cfg['origin']['lat'], cfg['origin']['lon'], cfg['origin']['h'])
+    fr = LocalFrame.from_origin(cfg['origin'])
     assert np.allclose(fr.geodetic2enu(c['base']['lat'], c['base']['lon'], c['base']['h']), [50, 0, 0], atol=1e-3)
+    assert c['base']['datum'] == 'ITRF'
     p = tmp_path / 'radio.yaml'
     p.write_text(schema.dump_yaml(cfg, 'test'))
     back = load_config(str(p))

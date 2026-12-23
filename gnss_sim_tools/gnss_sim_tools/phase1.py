@@ -116,7 +116,7 @@ def sat_pairs(d):
     return np.array(rows, dtype=dt)
 
 
-def obstruction_margin(backend, d, sp, step=0.5):
+def obstruction_margin(backend, d, sp, step=0.5, rotation_deg=0.0):
     """for blocked satellite-epochs outside: degrees the obstacle rises above the satellite along its azimuth
     (scan upwards until the ray is free). Small margins are within the model's height uncertainty."""
     m = np.flatnonzero((sp['state'] == BLOCKED) & (sp['seg'] != 'indoor'))
@@ -124,7 +124,7 @@ def obstruction_margin(backend, d, sp, step=0.5):
     if len(m) == 0:
         return marg
     rx = d['rx'][sp['k'][m]]
-    az, el = sp['az'][m], sp['el'][m]
+    az, el = sp['az'][m] - rotation_deg, sp['el'][m]     # true azimuth -> the scene frame's
     done = np.zeros(len(m), bool)
     for dl in np.arange(step, 90.0, step):
         todo = np.flatnonzero(~done & (el + dl <= 90))
@@ -242,7 +242,7 @@ def main(argv=None):
     pairs = {s: sat_pairs(d) for s, d in data.items()}
     for s, d in data.items():
         sp = pairs[s]
-        mg = obstruction_margin(backend, d, sp)
+        mg = obstruction_margin(backend, d, sp, rotation_deg=sim.frame.rotation_deg)
         pairs[s] = np.lib.recfunctions.append_fields(sp, 'margin', mg, usemask=False)
 
     # --- clock check

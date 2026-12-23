@@ -118,7 +118,8 @@ class NtripCasterNode(Node):
         cfg['constellations'] = list(g('constellations'))
         self.base = BaseStation(GnssSimulator(cfg), g('base_lat'), g('base_lon'), g('base_h'), g('station_id'),
                                 g('constellations'), g('code_sigma_m'), g('phase_sigma_m'), g('position_error_m'),
-                                g('elevation_mask_deg'), cfg['seed'])
+                                g('elevation_mask_deg'), cfg['seed'],
+                                datum=cfg['corrections']['base'].get('datum', 'ITRF'))
         self.rng = np.random.default_rng([int(cfg['seed']), 6])
         self.par = {k: g(k) for k in ('rate_hz', 'station_position_every_s', 'drop_probability', 'latency_s')}
         self.clock = SimClock(self, g('time_offset_s'), cfg['session'].get('start_utc'))

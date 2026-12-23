@@ -84,7 +84,7 @@ class CorrectionLinkNode(Node):
         w = list(g('outage_windows'))
         self.windows = [(w[i], w[i + 1]) for i in range(0, len(w) - 1, 2)] if len(w) >= 2 else \
             [tuple(x) for x in cor.get('outage_windows') or []]
-        self.frame = LocalFrame(cfg['origin']['lat'], cfg['origin']['lon'], cfg['origin']['h'])
+        self.frame = LocalFrame.from_origin(cfg['origin'])
         self.base = self.frame.geodetic2enu(g('base_lat'), g('base_lon'), g('base_h')) + \
             np.array([0, 0, self.par['base_antenna_height_m']])
         self.scene = Scene.load_npz(g('scene')) if g('scene') else None
